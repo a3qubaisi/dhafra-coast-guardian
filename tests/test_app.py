@@ -1,0 +1,139 @@
+import importlib
+
+import pytest
+from fastapi.testclient import TestClient
+
+USER = "whatsapp:+971500000001"
+VOLUNTEER = "whatsapp:+971500000002"
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
+    monkeypatch.setenv("MEDIA_DIR", str(tmp_path / "media"))
+    monkeypatch.setenv("ADMIN_TOKEN", "secret")
+    for var in ("OPENAI_API_KEY", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    from app import main
+    importlib.reload(main)
+    return TestClient(main.app)
+
+
+def send(client, **form):
+    form.setdefault("From", USER)
+    resp = client.post("/whatsapp", data=form)
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/xml")
+    return resp.text
+
+
+def test_full_report_flow_with_volunteer_alert(client, monkeypatch):
+    sent = []
+    from app import main
+    monkeypatch.setattr(main.whatsapp, "send_message",
+                        lambda to, body: sent.append((to, body)) or True)
+
+    assert "Thank you for volunteering" in send(client, From=VOLUNTEER, Body="JOIN")
+
+    reply = send(client, Body="بقعة زيت على الشاطئ قرب الرويس")
+    assert "Oil" in reply and "شارك موقعك" in reply
+    assert "never shown on the map" in reply  # privacy note on first report
+
+    assert client.get("/api/reports").json() == []  # not public until located
+
+    reply = send(client, Latitude="24.11", Longitude="52.73")
+    assert "Report #1" in reply
+
+    reports = client.get("/api/reports").json()
+    assert len(reports) == 1
+    r = reports[0]
+    assert r["category"] == "oil" and r["severity"] == 3 and r["status"] == "open"
+    assert r["lat"] == 24.11 and r["volunteers_alerted"] == 1
+    assert "reporter" not in r  # phone hash is never exposed
+    assert sent and sent[0][0] == VOLUNTEER and "maps.google.com" in sent[0][1]
+
+    stats = client.get("/api/stats").json()
+    assert stats == {"reports": 1, "by_status": {"open": 1}, "reporters": 1, "volunteers": 1}
+
+
+def test_second_report_has_no_privacy_note(client):
+    send(client, Body="plastic bottles on the beach")
+    send(client, Latitude="24.0", Longitude="52.0")
+    reply = send(client, Body="more rubbish near the campsite")
+    assert "Waste" in reply and "never shown" not in reply
+
+
+def test_photo_report_is_saved_and_served(client, monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.whatsapp, "fetch_media", lambda url: b"\xff\xd8fakejpeg")
+    send(client, Body="dead turtle", NumMedia="1", MediaUrl0="https://example/img",
+         MediaContentType0="image/jpeg")
+    send(client, Latitude="24.2", Longitude="53.1")
+    r = client.get("/api/reports").json()[0]
+    assert r["category"] == "wildlife" and r["photo"] == "1.jpg"
+    assert client.get("/media/1.jpg").content == b"\xff\xd8fakejpeg"
+    assert client.get("/media/../test.db").status_code == 404
+
+
+def test_voice_note_is_transcribed(client, monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.whatsapp, "fetch_media", lambda url: b"OggS")
+    monkeypatch.setattr(main.ai, "transcribe", lambda audio, ctype: "في نفايات كثيرة")
+    reply = send(client, NumMedia="1", MediaUrl0="https://example/a",
+                 MediaContentType0="audio/ogg")
+    assert "Waste" in reply
+
+
+def test_location_without_report_asks_for_photo(client):
+    assert "send a photo" in send(client, Latitude="24", Longitude="53")
+
+
+def test_empty_message_returns_help(client):
+    assert "JOIN" in send(client, Body="")
+    assert "انضمام" in send(client, Body="مرحبا")
+
+
+def test_stop_removes_volunteer(client):
+    send(client, From=VOLUNTEER, Body="JOIN")
+    send(client, From=VOLUNTEER, Body="STOP")
+    assert client.get("/api/stats").json()["volunteers"] == 0
+
+
+def test_status_update_requires_token(client):
+    send(client, Body="waste")
+    send(client, Latitude="24", Longitude="53")
+    assert client.post("/api/reports/1/status", json={"status": "cleaned"}).status_code == 401
+    ok = client.post("/api/reports/1/status", json={"status": "cleaned"},
+                     headers={"X-Admin-Token": "secret"})
+    assert ok.status_code == 200
+    assert client.get("/api/reports").json()[0]["status"] == "cleaned"
+    bad = client.post("/api/reports/1/status", json={"status": "nope"},
+                      headers={"X-Admin-Token": "secret"})
+    assert bad.status_code == 400
+
+
+def test_dashboard_and_health(client):
+    page = client.get("/")
+    assert page.status_code == 200 and "حارس ساحل الظفرة" in page.text
+    assert client.get("/health").json() == {"ok": True, "ai": False}
+
+
+def test_twilio_signature_is_enforced(client, monkeypatch):
+    from app import whatsapp
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://coast.example.com")
+    params = {"From": USER, "Body": "HELP"}
+    good = whatsapp.valid_signature("https://coast.example.com/whatsapp", params, "x", "tok")
+    assert good is False
+    assert client.post("/whatsapp", data=params).status_code == 403
+    import base64, hashlib, hmac
+    data = "https://coast.example.com/whatsapp" + "".join(k + params[k] for k in sorted(params))
+    sig = base64.b64encode(hmac.new(b"tok", data.encode(), hashlib.sha1).digest()).decode()
+    resp = client.post("/whatsapp", data=params, headers={"X-Twilio-Signature": sig})
+    assert resp.status_code == 200
+
+
+def test_ai_output_is_cleaned():
+    from app import ai
+    out = ai._clean({"category": "bogus", "severity": 9}, "oil sheen")
+    assert out["category"] == "oil" and out["severity"] == 3
