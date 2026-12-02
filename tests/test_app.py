@@ -137,3 +137,59 @@ def test_ai_output_is_cleaned():
     from app import ai
     out = ai._clean({"category": "bogus", "severity": 9}, "oil sheen")
     assert out["category"] == "oil" and out["severity"] == 3
+
+
+def tg_update(chat_id=555, **msg):
+    msg.setdefault("chat", {"id": chat_id})
+    msg.setdefault("from", {"id": chat_id, "first_name": "Test"})
+    return {"update_id": 1, "message": msg}
+
+
+def test_telegram_requires_secret(client, monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    assert client.post("/telegram", json=tg_update(text="hi")).status_code == 403
+
+
+def test_telegram_full_flow(client, monkeypatch):
+    from app import main, telegram
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    sent = []
+    monkeypatch.setattr(main.telegram, "send_message",
+                        lambda chat, text, ask_location=False: sent.append((chat, text, ask_location)) or True)
+    monkeypatch.setattr(main.telegram, "download", lambda fid: b"\xff\xd8tgphoto")
+    headers = {"X-Telegram-Bot-Api-Secret-Token": telegram.secret()}
+
+    client.post("/telegram", json=tg_update(chat_id=777, text="/join"), headers=headers)
+    assert "volunteering" in sent[-1][1]
+
+    r = client.post("/telegram", headers=headers, json=tg_update(
+        caption="oil on the water near Ruwais", photo=[{"file_id": "s"}, {"file_id": "big"}]))
+    assert r.json() == {"ok": True}
+    assert "Oil" in sent[-1][1] and sent[-1][2] is True  # asks for location with a button
+
+    client.post("/telegram", headers=headers,
+                json=tg_update(location={"latitude": 24.1, "longitude": 52.7}))
+    assert "Report #1" in sent[-1][1] and sent[-1][2] is False
+    report = client.get("/api/reports").json()[0]
+    assert report["photo"] == "1.jpg" and report["category"] == "oil"
+    # the volunteer on Telegram was alerted
+    assert any(chat == "777" and "New report" in text for chat, text, _ in sent)
+    assert report["volunteers_alerted"] == 1
+
+
+def test_telegram_start_shows_help(client, monkeypatch):
+    from app import main, telegram
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    sent = []
+    monkeypatch.setattr(main.telegram, "send_message",
+                        lambda chat, text, ask_location=False: sent.append(text) or True)
+    client.post("/telegram", json=tg_update(text="/start"),
+                headers={"X-Telegram-Bot-Api-Secret-Token": telegram.secret()})
+    assert "Coast Guardian" in sent[-1]
+
+
+def test_parse_voice_message():
+    from app import telegram
+    parsed = telegram.parse_message(tg_update(voice={"file_id": "v1", "mime_type": "audio/ogg"}))
+    assert parsed[2] == "v1" and parsed[3] == "audio/ogg"
+    assert telegram.parse_message({"update_id": 2}) is None

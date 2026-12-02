@@ -1,4 +1,4 @@
-"""Dhafra Coast Guardian: WhatsApp reports of pollution and wildlife harm in Al Dhafra.
+"""Dhafra Coast Guardian: WhatsApp/Telegram reports of pollution and wildlife harm in Al Dhafra.
 
 Flow: a resident sends a photo, voice note or text on WhatsApp -> AI classifies it ->
 the bot asks for the location -> the report goes on the live map and nearby
@@ -11,7 +11,9 @@ from pathlib import Path
 from fastapi import FastAPI, Form, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
-from . import ai, db, whatsapp
+from fastapi.concurrency import run_in_threadpool
+
+from . import ai, db, telegram, whatsapp
 from .dashboard import DASHBOARD_HTML
 
 logging.basicConfig(level=logging.INFO)
@@ -48,6 +50,13 @@ def xml(message: str) -> Response:
     return Response(content=whatsapp.twiml(message), media_type="application/xml")
 
 
+def send_to(recipient: str, body: str) -> bool:
+    """Send a message on the channel the recipient used (WhatsApp or Telegram)."""
+    if recipient.startswith("telegram:"):
+        return telegram.send_message(recipient.split(":", 1)[1], body)
+    return whatsapp.send_message(recipient, body)
+
+
 def alert_volunteers(report: dict) -> int:
     """Message every opted-in volunteer about a new open report."""
     en, ar = ai.LABELS[report["category"]]
@@ -56,7 +65,7 @@ def alert_volunteers(report: dict) -> int:
             f"بلاغ جديد: {ar}\n{report['summary_ar']}\n📍 {link}")
     sent = 0
     for phone in db.volunteer_phones():
-        if whatsapp.send_message(phone, body):
+        if send_to(phone, body):
             sent += 1
     return sent
 
@@ -72,63 +81,47 @@ async def check_signature(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Invalid Twilio signature")
 
 
-@app.post("/whatsapp")
-async def incoming(
-    request: Request,
-    From: str = Form(...),
-    Body: str = Form(""),
-    NumMedia: int = Form(0),
-    MediaUrl0: str = Form(None),
-    MediaContentType0: str = Form(None),
-    Latitude: float = Form(None),
-    Longitude: float = Form(None),
-):
-    await check_signature(request)
-    reporter = db.hash_phone(From)
-    text = (Body or "").strip()
-    command = text.upper()
+def process(sender: str, text: str = "", media: bytes = b"", ctype: str = "",
+            lat: float | None = None, lon: float | None = None) -> str:
+    """Handle one incoming message from any channel and return the reply text."""
+    reporter = db.hash_phone(sender)
+    text = (text or "").strip()
+    command = text.upper().lstrip("/")
 
     if command in ("JOIN", "انضمام"):
-        db.add_volunteer(From)
-        return xml("Thank you for volunteering! You'll get alerts about new reports. "
-                   "Send STOP to leave.\nشكراً لتطوعك! ستصلك تنبيهات البلاغات الجديدة. "
-                   "أرسل إيقاف للخروج.")
+        db.add_volunteer(sender)
+        return ("Thank you for volunteering! You'll get alerts about new reports. "
+                "Send STOP to leave.\nشكراً لتطوعك! ستصلك تنبيهات البلاغات الجديدة. "
+                "أرسل إيقاف للخروج.")
     if command in ("STOP", "إيقاف"):
-        db.remove_volunteer(From)
-        return xml("You've left the volunteer list.\nتم إخراجك من قائمة المتطوعين.")
-    if command in ("HELP", "HI", "HELLO", "مساعدة", "مرحبا", "السلام عليكم"):
-        return xml(HELP_TEXT)
+        db.remove_volunteer(sender)
+        return "You've left the volunteer list.\nتم إخراجك من قائمة المتطوعين."
+    if command in ("HELP", "HI", "HELLO", "START", "مساعدة", "مرحبا", "السلام عليكم"):
+        return HELP_TEXT
 
     # A shared location completes the reporter's latest report.
-    if Latitude is not None and Longitude is not None:
+    if lat is not None and lon is not None:
         pending = db.awaiting_report(reporter)
         if pending is None:
-            return xml("Please send a photo or description of the problem first, then "
-                       "your location.\nأرسل صورة أو وصف المشكلة أولاً، ثم موقعك.")
-        db.add_location(pending["id"], Latitude, Longitude)
-        report = dict(pending) | {"lat": Latitude, "lon": Longitude}
+            return ("Please send a photo or description of the problem first, then "
+                    "your location.\nأرسل صورة أو وصف المشكلة أولاً، ثم موقعك.")
+        db.add_location(pending["id"], lat, lon)
+        report = dict(pending) | {"lat": lat, "lon": lon}
         db.set_alerted(pending["id"], alert_volunteers(report))
         map_link = f"\n{base_url()}/" if base_url() else ""
-        return xml(f"✅ Report #{pending['id']} is on the map. Thank you for protecting "
-                   f"Al Dhafra!\n✅ تم تسجيل البلاغ رقم {pending['id']} على الخريطة. "
-                   f"شكراً لحمايتك الظفرة!{map_link}")
+        return (f"✅ Report #{pending['id']} is on the map. Thank you for protecting "
+                f"Al Dhafra!\n✅ تم تسجيل البلاغ رقم {pending['id']} على الخريطة. "
+                f"شكراً لحمايتك الظفرة!{map_link}")
 
     image, image_type = None, None
-    if NumMedia and MediaUrl0:
-        try:
-            media = whatsapp.fetch_media(MediaUrl0)
-        except Exception as exc:
-            logging.warning("Could not download media: %s", exc)
-            media = b""
-        ctype = MediaContentType0 or ""
+    if media:
         if ctype.startswith("audio"):
-            spoken = ai.transcribe(media, ctype)
-            text = f"{text} {spoken}".strip()
-        elif ctype.startswith("image") and media:
+            text = f"{text} {ai.transcribe(media, ctype)}".strip()
+        elif ctype.startswith("image"):
             image, image_type = media, ctype
 
     if not text and image is None:
-        return xml(HELP_TEXT)
+        return HELP_TEXT
 
     first_time = not db.has_reported_before(reporter)
     result = ai.classify(text, image, image_type or "image/jpeg")
@@ -145,7 +138,55 @@ async def incoming(
              f"📍 شارك موقعك الآن (📎 > الموقع).")
     if first_time:
         reply += "\n\n" + PRIVACY_NOTE
+    return reply
+
+
+@app.post("/whatsapp")
+async def incoming(
+    request: Request,
+    From: str = Form(...),
+    Body: str = Form(""),
+    NumMedia: int = Form(0),
+    MediaUrl0: str = Form(None),
+    MediaContentType0: str = Form(None),
+    Latitude: float = Form(None),
+    Longitude: float = Form(None),
+):
+    await check_signature(request)
+    media = b""
+    if NumMedia and MediaUrl0:
+        try:
+            media = await run_in_threadpool(whatsapp.fetch_media, MediaUrl0)
+        except Exception as exc:
+            logging.warning("Could not download media: %s", exc)
+    reply = await run_in_threadpool(process, From, Body, media, MediaContentType0 or "",
+                                    Latitude, Longitude)
     return xml(reply)
+
+
+@app.post("/telegram")
+async def telegram_update(request: Request):
+    if not telegram.valid_secret(request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")):
+        raise HTTPException(status_code=403, detail="Invalid Telegram secret")
+    parsed = telegram.parse_message(await request.json())
+    if parsed is None:
+        return {"ok": True}
+    chat_id, text, file_id, ctype, lat, lon, _user = parsed
+    media = b""
+    if file_id:
+        try:
+            media = await run_in_threadpool(telegram.download, file_id)
+        except Exception as exc:
+            logging.warning("Could not download Telegram file: %s", exc)
+    reply = await run_in_threadpool(process, f"telegram:{chat_id}", text, media, ctype, lat, lon)
+    await run_in_threadpool(telegram.send_message, chat_id, reply, "share your location" in reply)
+    return {"ok": True}
+
+
+@app.on_event("startup")
+def connect_telegram() -> None:
+    if base_url():
+        telegram.set_webhook(base_url() + "/telegram")
 
 
 @app.get("/", response_class=HTMLResponse)
