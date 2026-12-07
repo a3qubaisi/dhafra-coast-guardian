@@ -1,4 +1,5 @@
 """Public live map of reports, plus status controls for responders (admin token)."""
+from .pwa import head_tags
 
 DASHBOARD_HTML = """<!DOCTYPE html>
 <html lang="en">
@@ -6,6 +7,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dhafra Coast Guardian | حارس ساحل الظفرة</title>
+""" + head_tags("Coast Guardian", "#0b5d6b") + """
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -45,6 +47,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <h1>Dhafra Coast Guardian · حارس ساحل الظفرة</h1>
     <p>Live reports of waste, oil and wildlife at risk across Al Dhafra · بلاغات مباشرة من الظفرة</p>
   </div>
+  <a href="/app" style="background:#fff;color:#0b5d6b;padding:8px 14px;border-radius:20px;text-decoration:none;font-weight:600">📷 أبلغ عن مشكلة · Report a problem</a>
   <label class="tokenbox">Responder token
     <input id="token" type="password" placeholder="optional"></label>
 </header>

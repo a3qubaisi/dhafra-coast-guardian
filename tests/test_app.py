@@ -193,3 +193,62 @@ def test_parse_voice_message():
     parsed = telegram.parse_message(tg_update(voice={"file_id": "v1", "mime_type": "audio/ogg"}))
     assert parsed[2] == "v1" and parsed[3] == "audio/ogg"
     assert telegram.parse_message({"update_id": 2}) is None
+
+
+DEVICE = "device-1234567890"
+
+
+def test_app_report_with_photo_and_gps(client, monkeypatch):
+    from app import main
+    sent = []
+    monkeypatch.setattr(main.whatsapp, "send_message", lambda to, body: sent.append(to) or True)
+    send(client, From=VOLUNTEER, Body="JOIN")
+    r = client.post("/api/report", data={"device_id": DEVICE, "lat": "24.12", "lon": "52.73",
+                                         "text": "plastic bottles and nets"},
+                    files={"photo": ("p.jpg", b"\xff\xd8app", "image/jpeg")})
+    assert r.status_code == 200
+    rep = r.json()
+    assert rep["category"] == "waste" and rep["id"] == 1
+    listed = client.get("/api/reports").json()[0]
+    assert listed["status"] == "open" and listed["photo"] == "1.jpg"
+    assert listed["lat"] == 24.12 and listed["volunteers_alerted"] == 1
+    assert sent == [VOLUNTEER]
+    assert client.get("/api/stats").json()["reporters"] == 1
+
+
+def test_app_report_voice_only(client, monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.ai, "transcribe", lambda a, c: "سلحفاة مصابة على الشاطئ")
+    r = client.post("/api/report", data={"device_id": DEVICE, "lat": "24", "lon": "53"},
+                    files={"audio": ("v.webm", b"webmdata", "audio/webm;codecs=opus")})
+    assert r.status_code == 200 and r.json()["category"] == "wildlife"
+
+
+def test_app_report_validation(client):
+    base = {"device_id": DEVICE, "lat": "24", "lon": "53"}
+    assert client.post("/api/report", data=base).status_code == 400  # nothing to report
+    assert client.post("/api/report", data=base | {"lat": "200", "text": "x"}).status_code == 400
+    assert client.post("/api/report", data=base | {"device_id": "x", "text": "x"}).status_code == 400
+    bad = client.post("/api/report", data=base,
+                      files={"photo": ("a.txt", b"hello", "text/plain")})
+    assert bad.status_code == 400
+
+
+def test_installable_app_files(client):
+    page = client.get("/app")
+    assert page.status_code == 200 and "manifest.webmanifest" in page.text and "/sw.js" in page.text
+    m = client.get("/manifest.webmanifest").json()
+    assert m["start_url"] == "/app" and m["display"] == "standalone" and len(m["icons"]) == 2
+    assert "serviceWorker" in client.get("/").text
+    sw = client.get("/sw.js")
+    assert sw.headers["content-type"].startswith("application/javascript") and "/app" in sw.text
+    icon = client.get("/icon-192.png")
+    assert icon.status_code == 200 and icon.content[:4] == b"\x89PNG"
+    assert client.get("/icon-100.png").status_code == 404
+
+
+def test_audio_extension():
+    from app import ai
+    assert ai.audio_ext("audio/webm;codecs=opus") == "webm"
+    assert ai.audio_ext("audio/mp4") == "mp4" and ai.audio_ext("audio/mpeg") == "mp3"
+    assert ai.audio_ext("") == "ogg"

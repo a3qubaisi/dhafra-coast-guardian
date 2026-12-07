@@ -47,12 +47,18 @@ def _client():
     return OpenAI()
 
 
+def audio_ext(content_type: str) -> str:
+    """File extension Whisper understands, from e.g. 'audio/webm;codecs=opus'."""
+    sub = (content_type or "").split(";")[0].split("/")[-1].strip().lower()
+    return {"mpeg": "mp3", "x-m4a": "m4a", "aac": "m4a", "": "ogg"}.get(sub, sub)
+
+
 def transcribe(audio: bytes, content_type: str = "audio/ogg") -> str:
     """Turn a WhatsApp voice note into text. Returns '' if AI is not configured."""
     client = _client()
     if client is None or not audio:
         return ""
-    ext = "ogg" if "ogg" in content_type else content_type.split("/")[-1] or "ogg"
+    ext = audio_ext(content_type)
     buf = io.BytesIO(audio)
     buf.name = f"voice.{ext}"
     try:

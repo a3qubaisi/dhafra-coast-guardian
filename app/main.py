@@ -8,16 +8,23 @@ import logging
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Header, HTTPException, Request
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
 from fastapi.concurrency import run_in_threadpool
 
-from . import ai, db, telegram, whatsapp
+from . import ai, db, pwa, telegram, whatsapp
+from .app_page import APP_HTML
 from .dashboard import DASHBOARD_HTML
 
 logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="Dhafra Coast Guardian")
+pwa.register(app, name="Dhafra Coast Guardian · حارس ساحل الظفرة", short="Coast Guardian",
+             description="Report waste, oil and harmed wildlife in Al Dhafra in seconds.",
+             color="#0b5d6b", background="#f4ead7", start_url="/app", shell=["/app", "/"])
+
+MAX_PHOTO = 10 * 1024 * 1024
+MAX_AUDIO = 10 * 1024 * 1024
 
 PRIVACY_NOTE = (
     "We keep only the photo, description and location of the problem. Your number is "
@@ -187,6 +194,63 @@ async def telegram_update(request: Request):
 def connect_telegram() -> None:
     if base_url():
         telegram.set_webhook(base_url() + "/telegram")
+
+
+def create_located_report(reporter: str, text: str, image: bytes | None, image_type: str,
+                          lat: float, lon: float) -> dict:
+    """Create a complete report in one step (used by the app, which sends GPS directly)."""
+    result = ai.classify(text, image, image_type)
+    report_id = db.create_report(reporter, text, result, None)
+    if image:
+        name = f"{report_id}.{'png' if 'png' in image_type else 'jpg'}"
+        (media_dir() / name).write_bytes(image)
+        db.set_photo(report_id, name)
+    db.add_location(report_id, lat, lon)
+    report = {"id": report_id, "lat": lat, "lon": lon, **result}
+    db.set_alerted(report_id, alert_volunteers(report))
+    return report
+
+
+@app.get("/app", response_class=HTMLResponse)
+def mobile_app():
+    return APP_HTML
+
+
+@app.post("/api/report")
+async def api_report(
+    device_id: str = Form(...),
+    lat: float = Form(...),
+    lon: float = Form(...),
+    text: str = Form(""),
+    photo: UploadFile | None = File(None),
+    audio: UploadFile | None = File(None),
+):
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(status_code=400, detail="Invalid location")
+    if not 8 <= len(device_id) <= 64:
+        raise HTTPException(status_code=400, detail="Invalid device")
+    image, image_type = None, "image/jpeg"
+    if photo is not None:
+        image = await photo.read(MAX_PHOTO + 1)
+        if len(image) > MAX_PHOTO:
+            raise HTTPException(status_code=413, detail="Photo too large")
+        image_type = photo.content_type or "image/jpeg"
+        if not image_type.startswith("image"):
+            raise HTTPException(status_code=400, detail="Photo must be an image")
+        image = image or None
+    text = (text or "").strip()[:1000]
+    if audio is not None:
+        sound = await audio.read(MAX_AUDIO + 1)
+        if len(sound) > MAX_AUDIO:
+            raise HTTPException(status_code=413, detail="Voice note too long")
+        if sound:
+            spoken = await run_in_threadpool(ai.transcribe, sound, audio.content_type or "audio/webm")
+            text = f"{text} {spoken}".strip()
+    if not text and not image:
+        raise HTTPException(status_code=400, detail="Send a photo, voice note or description")
+    reporter = db.hash_phone(f"app:{device_id}")
+    return await run_in_threadpool(create_located_report, reporter, text, image, image_type,
+                                   lat, lon)
 
 
 @app.get("/", response_class=HTMLResponse)
