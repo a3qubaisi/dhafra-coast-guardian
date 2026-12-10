@@ -75,10 +75,11 @@ def keyword_classify(text: str) -> dict:
     """Offline fallback: pick a category from Arabic/English keywords."""
     lowered = (text or "").lower()
     category = "other"
+    best = 0
     for cat in ("oil", "wildlife", "waste"):
-        if any(word in lowered for word in KEYWORDS[cat]):
-            category = cat
-            break
+        hits = sum(1 for word in KEYWORDS[cat] if word in lowered)
+        if hits > best:
+            category, best = cat, hits
     severity = 3 if category in ("oil", "wildlife") else 2 if category == "waste" else 1
     en, ar = LABELS[category]
     return {"category": category, "severity": severity,
