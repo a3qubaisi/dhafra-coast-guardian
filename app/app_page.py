@@ -42,6 +42,23 @@ APP_HTML = """<!DOCTYPE html>
   .mine div:last-child { border-bottom:0; }
   .install { background:#fff8e6; border:1px solid #f0d58a; }
   .privacy { font-size:12px; color:var(--muted); text-align:center; margin:10px 4px 20px; }
+  .pc { display:none; } .intro { display:none; }
+  /* computer / laptop: mouse pointer -> no camera, pick a file instead */
+  @media (hover:hover) and (pointer:fine) { .phone { display:none; } .pc { display:inline; } }
+  /* wide screens: two-column layout instead of a stretched phone screen */
+  @media (min-width:900px) {
+    header { padding:18px max(28px, calc((100vw - 1100px) / 2)); }
+    header h1 { font-size:24px; } header small { font-size:13px; }
+    main { max-width:1100px; padding:24px 28px; }
+    .intro { display:flex; gap:14px; margin-bottom:18px; }
+    .intro div { flex:1; background:#fff; border-radius:14px; padding:14px 16px; font-size:14px; }
+    .intro b { display:block; font-size:22px; color:var(--sea); }
+    #form { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+    #form .card { margin:0; min-height:150px; }
+    #form .send { grid-column:1 / -1; }
+    #preview { max-height:320px; }
+    #result, #mineCard, #installCard { max-width:720px; margin:0 auto 14px; }
+  }
 </style>
 </head>
 <body>
@@ -56,10 +73,16 @@ APP_HTML = """<!DOCTYPE html>
     <button id="installBtn" class="big hidden" style="margin-top:8px">تثبيت · Install</button>
   </div>
 
+  <div class="intro">
+    <div><b>١</b>صوّر المشكلة أو اختر صورة<br><span class="en">Add a photo of the problem</span></div>
+    <div><b>٢</b>سجّل أو اكتب وصف قصير<br><span class="en">Record or type a short note</span></div>
+    <div><b>٣</b>أرسل — الذكاء الاصطناعي يصنفه ويحطه على الخريطة<br><span class="en">Send — AI sorts it and puts it on the map</span></div>
+  </div>
+
   <form id="form">
     <div class="card">
       <h2>١. صورة المشكلة <span class="en">Photo</span></h2>
-      <label class="big" for="photo">📷 التقط صورة · Take a photo</label>
+      <label class="big" for="photo"><span class="phone">📷 التقط صورة · Take a photo</span><span class="pc">🖼️ اختر صورة من جهازك · Choose a photo</span></label>
       <input id="photo" type="file" accept="image/*" capture="environment" hidden>
       <img id="preview" alt="">
     </div>
