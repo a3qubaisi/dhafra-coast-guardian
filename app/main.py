@@ -6,6 +6,7 @@ volunteers who opted in (JOIN) get an alert -> responders mark it cleaned.
 """
 import logging
 import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
@@ -15,6 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from . import ai, db, pwa, telegram, whatsapp
 from .app_page import APP_HTML
+from .leaderboard_page import LEADERBOARD_HTML
 from .dashboard import DASHBOARD_HTML
 
 logging.basicConfig(level=logging.INFO)
@@ -249,8 +251,61 @@ async def api_report(
     if not text and not image:
         raise HTTPException(status_code=400, detail="Send a photo, voice note or description")
     reporter = db.hash_phone(f"app:{device_id}")
-    return await run_in_threadpool(create_located_report, reporter, text, image, image_type,
-                                   lat, lon)
+    report = await run_in_threadpool(create_located_report, reporter, text, image, image_type,
+                                     lat, lon)
+    return {**report, "hero": await run_in_threadpool(db.my_score, reporter)}
+
+
+# ---------------------------------------------------------------------------
+# Leaderboard: أبطال الظفرة
+
+_NAME_OK = re.compile(r"^[\w\u0600-\u06FF .'-]+$")
+
+
+def clean_hero_name(raw: str) -> str:
+    name = " ".join(str(raw or "").split())
+    if not name:
+        return ""
+    if not 2 <= len(name) <= 24 or not _NAME_OK.match(name) or "_" in name:
+        raise HTTPException(status_code=400, detail="Name: 2-24 letters, numbers or spaces")
+    if sum(ch.isdigit() for ch in name) >= 5:   # no phone numbers on a public board
+        raise HTTPException(status_code=400, detail="Please don't use a phone number as your name")
+    return name
+
+
+def app_reporter(device_id) -> str:
+    device_id = str(device_id or "")
+    if not 8 <= len(device_id) <= 64:
+        raise HTTPException(status_code=400, detail="Invalid device")
+    return db.hash_phone(f"app:{device_id}")
+
+
+@app.get("/leaderboard", response_class=HTMLResponse)
+def leaderboard_page():
+    return LEADERBOARD_HTML
+
+
+@app.get("/api/leaderboard")
+def api_leaderboard(period: str = "month"):
+    if period not in ("month", "all"):
+        raise HTTPException(status_code=400, detail="period must be month or all")
+    return db.leaderboard(period)
+
+
+@app.post("/api/me")
+async def api_me(request: Request):
+    body = await request.json()
+    return db.my_score(app_reporter(body.get("device_id")))
+
+
+@app.post("/api/hero")
+async def api_hero(request: Request):
+    body = await request.json()
+    reporter = app_reporter(body.get("device_id"))
+    name = clean_hero_name(body.get("name", ""))
+    if not db.set_hero_name(reporter, name or None):
+        raise HTTPException(status_code=409, detail="This name is taken")
+    return db.my_score(reporter)
 
 
 @app.get("/", response_class=HTMLResponse)

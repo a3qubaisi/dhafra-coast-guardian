@@ -50,6 +50,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   </div>
   <div class="hdr">""" + TOGGLE + """
   <a href="/app" style="background:#fff;color:#0b5d6b;padding:8px 14px;border-radius:20px;text-decoration:none;font-weight:600">📷 {{أبلغ عن مشكلة|Report a problem}}</a>
+  <a href="/leaderboard" style="color:#fff;padding:8px 6px;text-decoration:none;font-weight:600">🏆 {{الأبطال|Heroes}}</a>
   <label class="tokenbox">{{رمز فريق الاستجابة|Responder token}}
     <input id="token" type="password" data-ph-ar="اختياري" data-ph-en="optional"></label></div>
 </header>

@@ -252,3 +252,67 @@ def test_audio_extension():
     assert ai.audio_ext("audio/webm;codecs=opus") == "webm"
     assert ai.audio_ext("audio/mp4") == "mp4" and ai.audio_ext("audio/mpeg") == "mp3"
     assert ai.audio_ext("") == "ogg"
+
+
+# --- Leaderboard: أبطال الظفرة ---------------------------------------------
+
+def _report(client, device, photo=False, text="plastic bottles on the beach"):
+    files = {"photo": ("p.jpg", b"\xff\xd8img", "image/jpeg")} if photo else None
+    r = client.post("/api/report", data={"device_id": device, "lat": "23.1", "lon": "53.7", "text": text},
+                    files=files)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_leaderboard_points_levels_and_privacy(client):
+    a, b, c = "device-aaaa-1111", "device-bbbb-2222", "device-cccc-3333"
+    first = _report(client, a, photo=True)
+    assert first["hero"]["points_all"] == 15 and first["hero"]["level"]["en"] == "Starter"
+    _report(client, a)
+    _report(client, b)
+    _report(client, c)                                     # c stays anonymous
+    assert client.post("/api/hero", json={"device_id": a, "name": "حارس المرفأ"}).status_code == 200
+    assert client.post("/api/hero", json={"device_id": b, "name": "Liwa Hero"}).status_code == 200
+    board = client.get("/api/leaderboard?period=month").json()
+    assert [h["name"] for h in board["heroes"]] == ["حارس المرفأ", "Liwa Hero"]
+    assert board["heroes"][0] == {"rank": 1, "name": "حارس المرفأ", "points": 25, "reports": 2,
+                                  "level": board["heroes"][0]["level"]}
+    assert board["anonymous"] == 1
+    text = client.get("/api/leaderboard?period=all").text
+    assert "device-" not in text and "reporter" not in text   # nothing that identifies a device
+    me = client.post("/api/me", json={"device_id": a}).json()
+    assert me["rank_month"] == 1 and me["points_all"] == 25 and me["name"] == "حارس المرفأ"
+    assert client.post("/api/me", json={"device_id": c}).json()["rank_month"] is None
+
+
+def test_leaderboard_cleaned_bonus_dismissed_and_daily_cap(client):
+    d = "device-dddd-4444"
+    ids = [_report(client, d)["id"] for _ in range(7)]       # only 5 a day count
+    assert client.post("/api/me", json={"device_id": d}).json()["points_all"] == 50
+    h = {"X-Admin-Token": "secret"}
+    assert client.post(f"/api/reports/{ids[0]}/status", json={"status": "cleaned"}, headers=h).status_code == 200
+    assert client.post(f"/api/reports/{ids[1]}/status", json={"status": "dismissed"}, headers=h).status_code == 200
+    me = client.post("/api/me", json={"device_id": d}).json()
+    # dismissed one drops out, so the 6th report now counts: 5 x 10 + cleaned bonus 10
+    assert me["points_all"] == 60 and me["reports_all"] == 5
+    assert me["level"]["en"] == "Guardian" and me["level"]["next_at"] == 150
+
+
+def test_hero_names_validated_unique_and_removable(client):
+    a, b = "device-eeee-5555", "device-ffff-6666"
+    _report(client, a); _report(client, b)
+    for bad in ["x", "a" * 25, "call 0501234567", "<script>", "http://spam.com", "a_b"]:
+        assert client.post("/api/hero", json={"device_id": a, "name": bad}).status_code == 400, bad
+    assert client.post("/api/hero", json={"device_id": a, "name": "  Mirfa   Guardian "}).json()["name"] == "Mirfa Guardian"
+    assert client.post("/api/hero", json={"device_id": b, "name": "mirfa guardian"}).status_code == 409
+    assert client.post("/api/hero", json={"device_id": a, "name": "Mirfa Guardian"}).status_code == 200
+    assert client.post("/api/hero", json={"device_id": a, "name": ""}).json()["name"] is None
+    assert client.get("/api/leaderboard").json()["heroes"] == []
+    assert client.post("/api/hero", json={"device_id": "short", "name": "Ok Name"}).status_code == 400
+    assert client.get("/api/leaderboard?period=year").status_code == 400
+
+
+def test_leaderboard_page_and_links(client):
+    page = client.get("/leaderboard")
+    assert page.status_code == 200 and "أبطال الظفرة" in page.text and "Al Dhafra Heroes" in page.text
+    assert 'href="/leaderboard"' in client.get("/").text and 'href="/leaderboard"' in client.get("/app").text

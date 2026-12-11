@@ -43,6 +43,14 @@ APP_HTML = """<!DOCTYPE html>
   .mine div { border-bottom:1px solid #eee; padding:8px 0; font-size:14px; }
   .mine div:last-child { border-bottom:0; }
   .install { background:#fff8e6; border:1px solid #f0d58a; }
+  .heroCard { background:linear-gradient(135deg, #0f4a52, #0b5d6b); color:#fff; }
+  .heroCard h2 { color:#fff; margin:0; } .heroCard .hint, .heroCard label.f { color:#cfe8e4; }
+  .heroTop { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .heroStat { margin:6px 0 10px; font-size:15px; } .heroLink { color:#5fe0c8; font-weight:700; text-decoration:none; white-space:nowrap; }
+  .heroRow { display:flex; gap:8px; } .heroRow input { flex:1; min-width:0; padding:11px; border-radius:10px; border:0; font:inherit; }
+  .heroRow button { border:0; border-radius:10px; background:#5fe0c8; color:#062a2e; font:inherit; font-weight:800; padding:0 18px; cursor:pointer; }
+  .hint { font-size:12px; margin:8px 0 0; } label.f { display:block; font-size:13px; margin:4px 0 6px; }
+  .gain { display:inline-block; margin-top:6px; background:#e6f7f3; color:#0b5d6b; border-radius:12px; padding:4px 10px; font-weight:700; }
   .privacy { font-size:12px; color:var(--muted); text-align:center; margin:10px 4px 20px; }
   .pc { display:none; } .intro { display:none; }
   /* computer / laptop: mouse pointer -> no camera, pick a file instead */
@@ -59,7 +67,7 @@ APP_HTML = """<!DOCTYPE html>
     #form .card { margin:0; min-height:150px; }
     #form .send { grid-column:1 / -1; }
     #preview { max-height:320px; }
-    #result, #mineCard, #installCard { max-width:720px; margin:0 auto 14px; }
+    #result, #mineCard, #installCard, #hero { max-width:720px; margin:0 auto 14px; }
   }
 </style>
 </head>
@@ -114,6 +122,20 @@ APP_HTML = """<!DOCTYPE html>
     <div id="resultBody"></div>
     <p><a id="resultMap" href="/">{{عرض على الخريطة|See it on the map}}</a></p>
     <button id="again" class="send">{{بلاغ جديد|New report}}</button>
+  </div>
+
+  <div id="hero" class="card heroCard">
+    <div class="heroTop">
+      <div><h2>🏆 {{أبطال الظفرة|Al Dhafra Heroes}}</h2>
+      <p class="heroStat" id="heroStat">{{أرسل بلاغ واكسب نقاط|Send a report to earn points}}</p></div>
+      <a class="heroLink" href="/leaderboard">{{القائمة ‹|Leaderboard ›}}</a>
+    </div>
+    <label class="f" for="heroName">{{اسمك في القائمة (اختياري)|Your name on the list (optional)}}</label>
+    <div class="heroRow">
+      <input id="heroName" type="text" maxlength="24" autocomplete="nickname" data-ph-ar="اسم مستعار، مثال: حارس المرفأ" data-ph-en="Nickname, e.g. Mirfa Guardian">
+      <button type="button" id="heroSave">{{حفظ|Save}}</button>
+    </div>
+    <p class="hint">{{بلاغاتك تبقى مجهولة. اسمك يظهر في القائمة بس إذا كتبته. لا تكتب رقمك.|Your reports stay anonymous. Your name shows on the list only if you write one. Don't use your phone number.}}</p>
   </div>
 
   <div id="mineCard" class="card hidden">
@@ -212,6 +234,12 @@ $("form").addEventListener("submit", async e => {
     const p1 = document.createElement("p"); p1.textContent = T(rep.summary_ar, rep.summary_en);
     const p3 = document.createElement("p"); p3.textContent = T(`رقم البلاغ #${rep.id}`, `Report #${rep.id}`);
     $("resultBody").append(tag, p1, p3);
+    if (rep.hero) {
+      const before = heroPoints, g = rep.hero.points_all - before;
+      if (g > 0) $("resultBody").append(Object.assign(document.createElement("span"), {className: "gain",
+        textContent: T(`⭐ +${g} نقطة`, `⭐ +${g} points`)}));
+      showHero(rep.hero);
+    }
     save("cg_mine", [rep.id, ...store("cg_mine", [])].slice(0, 30));
     $("form").classList.add("hidden"); $("result").classList.remove("hidden"); loadMine();
   } catch (err) {
@@ -237,6 +265,39 @@ async function loadMine() {
   } catch (e) {}
 }
 loadMine();
+
+// Heroes / leaderboard
+let heroPoints = 0;
+function nf(n) { return Number(n).toLocaleString("en-US"); }
+function showHero(h) {
+  heroPoints = h.points_all;
+  const lv = h.level, parts = [`${lv.icon} ${T(lv.ar, lv.en)}`, T(`${nf(h.points_all)} نقطة`, `${nf(h.points_all)} points`)];
+  if (h.rank_month) parts.push(T(`المركز ${nf(h.rank_month)} هذا الشهر`, `#${nf(h.rank_month)} this month`));
+  if (lv.next_at) parts.push(T(`${nf(lv.next_at - h.points_all)} للمستوى «${lv.next_ar}»`, `${nf(lv.next_at - h.points_all)} to “${lv.next_en}”`));
+  $("heroStat").textContent = h.points_all ? parts.join(" · ") : T("أرسل بلاغ واكسب نقاط", "Send a report to earn points");
+  if (h.name != null && document.activeElement !== $("heroName")) $("heroName").value = h.name || "";
+  try { if (h.name) localStorage.setItem("cg_hero_name", h.name); else localStorage.removeItem("cg_hero_name"); } catch (e) {}
+}
+async function loadHero() {
+  try {
+    const r = await fetch("/api/me", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({device_id: device})});
+    if (r.ok) showHero(await r.json());
+  } catch (e) {}
+}
+$("heroSave").addEventListener("click", async () => {
+  $("heroSave").disabled = true;
+  try {
+    const r = await fetch("/api/hero", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({device_id: device, name: $("heroName").value.trim()})});
+    if (r.status === 409) alert(T("هذا الاسم مستخدم، اختر اسماً آخر", "That name is taken, please choose another"));
+    else if (!r.ok) alert(T("الاسم من ٢ إلى ٢٤ حرف، بدون رقم هاتف", "Name: 2–24 letters, no phone numbers"));
+    else { const h = await r.json(); showHero(h);
+      alert(h.name ? T("تم! اسمك الحين في قائمة الأبطال", "Done! Your name is now on the heroes list") : T("تم إخفاء اسمك من القائمة", "Your name is removed from the list")); }
+  } catch (e) { alert(T("لم يتم الحفظ، حاول مرة أخرى", "Not saved, please try again")); }
+  $("heroSave").disabled = false;
+});
+loadHero();
+if (location.hash === "#hero") setTimeout(() => { $("hero").scrollIntoView({behavior: "smooth"}); $("heroName").focus(); }, 300);
 
 // Install help
 let deferred = null;
