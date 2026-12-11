@@ -1,4 +1,5 @@
 """Mobile report screen (installable app): photo, voice, GPS, one tap to send."""
+from .i18n import HEAD as LANG_HEAD, TOGGLE, fill, title_en
 from .pwa import head_tags
 
 APP_HTML = """<!DOCTYPE html>
@@ -6,8 +7,8 @@ APP_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>حارس ساحل الظفرة · Coast Guardian</title>
-""" + head_tags("Coast Guardian", "#0b5d6b") + """
+<title>حارس ساحل الظفرة</title>
+""" + title_en("Dhafra Coast Guardian") + LANG_HEAD + head_tags("Coast Guardian", "#0b5d6b") + """
 <style>
   :root { --sea:#0b5d6b; --sea2:#11798a; --sand:#f4ead7; --ink:#1d2b2f; --muted:#5d6b70;
           --ok:#1f8f4e; --warn:#c0392b; }
@@ -21,7 +22,8 @@ APP_HTML = """<!DOCTYPE html>
              padding:6px 10px; border-radius:20px; white-space:nowrap; }
   main { max-width:520px; margin:0 auto; padding:14px; }
   .card { background:#fff; border-radius:14px; padding:14px; margin-bottom:12px; }
-  .card h2 { margin:0 0 8px; font-size:16px; } .en { color:var(--muted); font-size:12px; direction:ltr; unicode-bidi:isolate; }
+  .card h2 { margin:0 0 8px; font-size:16px; }
+  .hdr { display:flex; gap:8px; align-items:center; } .hdr .lang { color:#fff; padding:6px 12px; font-size:13px; }
   .big { display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
          border:2px dashed var(--sea2); border-radius:12px; background:#f7fbfb; color:var(--sea);
          font-size:17px; padding:16px; cursor:pointer; font-family:inherit; }
@@ -63,72 +65,71 @@ APP_HTML = """<!DOCTYPE html>
 </head>
 <body>
 <header>
-  <div><h1>🌊 حارس ساحل الظفرة</h1><small>Dhafra Coast Guardian</small></div>
-  <a href="/">🗺️ الخريطة · Map</a>
+  <div><h1>🌊 {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1></div>
+  <div class="hdr">""" + TOGGLE + """<a href="/">🗺️ {{الخريطة|Map}}</a></div>
 </header>
 <main>
   <div id="installCard" class="card install hidden">
-    <b>📲 ثبّت التطبيق</b> <span class="en">Install the app</span>
+    <b>📲 {{ثبّت التطبيق|Install the app}}</b>
     <div id="installText" style="font-size:14px;margin-top:6px"></div>
-    <button id="installBtn" class="big hidden" style="margin-top:8px">تثبيت · Install</button>
+    <button id="installBtn" class="big hidden" style="margin-top:8px">{{تثبيت|Install}}</button>
   </div>
 
   <div class="intro">
-    <div><b>١</b>صوّر المشكلة أو اختر صورة<br><span class="en">Add a photo of the problem</span></div>
-    <div><b>٢</b>سجّل أو اكتب وصف قصير<br><span class="en">Record or type a short note</span></div>
-    <div><b>٣</b>أرسل — الذكاء الاصطناعي يصنفه ويحطه على الخريطة<br><span class="en">Send — AI sorts it and puts it on the map</span></div>
+    <div><b>{{١|1}}</b>{{صوّر المشكلة أو اختر صورة|Add a photo of the problem}}</div>
+    <div><b>{{٢|2}}</b>{{سجّل أو اكتب وصف قصير|Record or type a short note}}</div>
+    <div><b>{{٣|3}}</b>{{أرسل — الذكاء الاصطناعي يصنفه ويحطه على الخريطة|Send — AI sorts it and puts it on the map}}</div>
   </div>
 
   <form id="form">
     <div class="card">
-      <h2>١. صورة المشكلة <span class="en">Photo</span></h2>
-      <label class="big" for="photo"><span class="phone">📷 التقط صورة · Take a photo</span><span class="pc">🖼️ اختر صورة من جهازك · Choose a photo</span></label>
+      <h2>{{١. صورة المشكلة|1. Photo of the problem}}</h2>
+      <label class="big" for="photo"><span class="phone">📷 {{التقط صورة|Take a photo}}</span><span class="pc">🖼️ {{اختر صورة من جهازك|Choose a photo}}</span></label>
       <input id="photo" type="file" accept="image/*" capture="environment" hidden>
       <img id="preview" alt="">
     </div>
 
     <div class="card">
-      <h2>٢. رسالة صوتية (اختياري) <span class="en">Voice note (optional)</span></h2>
-      <button type="button" id="rec" class="big">🎙️ سجّل · Record</button>
+      <h2>{{٢. رسالة صوتية (اختياري)|2. Voice note (optional)}}</h2>
+      <button type="button" id="rec" class="big">🎙️ {{سجّل|Record}}</button>
       <audio id="playback" controls></audio>
     </div>
 
     <div class="card">
-      <h2>٣. وصف قصير (اختياري) <span class="en">Short note (optional)</span></h2>
-      <textarea id="text" placeholder="مثال: علب بلاستيك وشباك صيد على الشاطئ · e.g. plastic and fishing nets on the beach"></textarea>
+      <h2>{{٣. وصف قصير (اختياري)|3. Short note (optional)}}</h2>
+      <textarea id="text" data-ph-ar="مثال: علب بلاستيك وشباك صيد على الشاطئ" data-ph-en="e.g. plastic and fishing nets on the beach"></textarea>
     </div>
 
     <div class="card">
-      <h2>٤. الموقع <span class="en">Location</span></h2>
-      <div id="loc" class="status">⏳ جاري تحديد موقعك… · Finding your location…</div>
-      <button type="button" id="relocate" class="link">إعادة المحاولة · Try again</button>
+      <h2>{{٤. الموقع|4. Location}}</h2>
+      <div id="loc" class="status">⏳ {{جاري تحديد موقعك…|Finding your location…}}</div>
+      <button type="button" id="relocate" class="link">{{إعادة المحاولة|Try again}}</button>
     </div>
 
-    <button id="send" class="send" disabled>إرسال البلاغ · Send report</button>
+    <button id="send" class="send" disabled>{{إرسال البلاغ|Send report}}</button>
   </form>
 
   <div id="result" class="card hidden">
-    <h2>✅ تم إرسال البلاغ · Report sent</h2>
+    <h2>✅ {{تم إرسال البلاغ|Report sent}}</h2>
     <div id="resultBody"></div>
-    <p><a id="resultMap" href="/">عرض على الخريطة · See it on the map</a></p>
-    <button id="again" class="send">بلاغ جديد · New report</button>
+    <p><a id="resultMap" href="/">{{عرض على الخريطة|See it on the map}}</a></p>
+    <button id="again" class="send">{{بلاغ جديد|New report}}</button>
   </div>
 
   <div id="mineCard" class="card hidden">
-    <h2>بلاغاتي <span class="en">My reports</span></h2>
+    <h2>{{بلاغاتي|My reports}}</h2>
     <div id="mine" class="mine"></div>
   </div>
 
-  <p class="privacy">نحفظ فقط صورة المشكلة ووصفها وموقعها، ولا نطلب اسمك أو رقمك. يرجى عدم تصوير وجوه الناس.<br>
-  <span class="en" style="display:block">We keep only the problem's photo, description and location — no name or number. Please don't photograph faces.</span></p>
+  <p class="privacy">{{نحفظ فقط صورة المشكلة ووصفها وموقعها، ولا نطلب اسمك أو رقمك. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location — no name or number. Please don't photograph faces.}}</p>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 const LABELS = {waste:["نفايات","Waste","#c47f17"], oil:["بقعة زيت","Oil","#3d3d3d"],
   wildlife:["حياة برية","Wildlife","#c0392b"], other:["أخرى","Other","#2f7d32"]};
-const STATUS = {open:"مفتوح · Open", in_progress:"قيد المعالجة · In progress",
-  cleaned:"تم التنظيف · Cleaned", dismissed:"مستبعد · Dismissed"};
+const STATUS = {open:["مفتوح","Open"], in_progress:["قيد المعالجة","In progress"],
+  cleaned:["تم التنظيف","Cleaned"], dismissed:["مستبعد","Dismissed"]};
 let photo = null, audio = null, audioType = "", pos = null, recorder = null, chunks = [];
 
 function store(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; } }
@@ -170,23 +171,23 @@ $("rec").addEventListener("click", async () => {
       audioType = recorder.mimeType || "audio/webm";
       audio = new Blob(chunks, {type: audioType});
       $("playback").src = URL.createObjectURL(audio); $("playback").style.display = "block";
-      $("rec").classList.remove("on"); $("rec").textContent = "🎙️ إعادة التسجيل · Record again"; ready();
+      $("rec").classList.remove("on"); $("rec").textContent = "🎙️ " + T("إعادة التسجيل", "Record again"); ready();
     };
-    recorder.start(); $("rec").classList.add("on"); $("rec").textContent = "⏹️ إيقاف · Stop";
-  } catch (e) { alert("لم نتمكن من استخدام الميكروفون · Microphone not available"); }
+    recorder.start(); $("rec").classList.add("on"); $("rec").textContent = "⏹️ " + T("إيقاف", "Stop");
+  } catch (e) { alert(T("لم نتمكن من استخدام الميكروفون", "Microphone not available")); }
 });
 $("text").addEventListener("input", ready);
 
 // Location
 function locate() {
-  $("loc").className = "status"; $("loc").textContent = "⏳ جاري تحديد موقعك… · Finding your location…";
-  if (!navigator.geolocation) { $("loc").className = "status bad"; $("loc").textContent = "الموقع غير متاح · Location not available"; return; }
+  $("loc").className = "status"; $("loc").textContent = "⏳ " + T("جاري تحديد موقعك…", "Finding your location…");
+  if (!navigator.geolocation) { $("loc").className = "status bad"; $("loc").textContent = T("الموقع غير متاح", "Location not available"); return; }
   navigator.geolocation.getCurrentPosition(p => {
     pos = p.coords; $("loc").className = "status ok";
-    $("loc").textContent = `📍 تم تحديد الموقع (±${Math.round(pos.accuracy)} م) · Location found`; ready();
+    $("loc").textContent = "📍 " + T(`تم تحديد الموقع (±${Math.round(pos.accuracy)} م)`, `Location found (±${Math.round(pos.accuracy)} m)`); ready();
   }, () => {
     $("loc").className = "status bad";
-    $("loc").textContent = "اسمح للتطبيق باستخدام الموقع ثم أعد المحاولة · Allow location, then try again";
+    $("loc").textContent = T("اسمح للتطبيق باستخدام الموقع ثم أعد المحاولة", "Allow location, then try again");
   }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 60000});
 }
 $("relocate").addEventListener("click", locate);
@@ -194,7 +195,7 @@ locate();
 
 // Send
 $("form").addEventListener("submit", async e => {
-  e.preventDefault(); $("send").disabled = true; $("send").textContent = "⏳ جاري الإرسال… · Sending…";
+  e.preventDefault(); $("send").disabled = true; $("send").textContent = "⏳ " + T("جاري الإرسال…", "Sending…");
   const fd = new FormData();
   fd.append("device_id", device); fd.append("text", $("text").value.trim());
   fd.append("lat", pos.latitude); fd.append("lon", pos.longitude);
@@ -207,18 +208,17 @@ $("form").addEventListener("submit", async e => {
     const [ar, en, color] = LABELS[rep.category] || LABELS.other;
     $("resultBody").innerHTML = "";
     const tag = document.createElement("span"); tag.className = "tag"; tag.style.background = color;
-    tag.textContent = `${ar} · ${en} · ${rep.severity}/3`;
-    const p1 = document.createElement("p"); p1.textContent = rep.summary_ar;
-    const p2 = document.createElement("p"); p2.className = "en"; p2.textContent = rep.summary_en;
-    const p3 = document.createElement("p"); p3.textContent = `رقم البلاغ #${rep.id} · Report #${rep.id}`;
-    $("resultBody").append(tag, p1, p2, p3);
+    tag.textContent = `${T(ar, en)} · ${rep.severity}/3`;
+    const p1 = document.createElement("p"); p1.textContent = T(rep.summary_ar, rep.summary_en);
+    const p3 = document.createElement("p"); p3.textContent = T(`رقم البلاغ #${rep.id}`, `Report #${rep.id}`);
+    $("resultBody").append(tag, p1, p3);
     save("cg_mine", [rep.id, ...store("cg_mine", [])].slice(0, 30));
     $("form").classList.add("hidden"); $("result").classList.remove("hidden"); loadMine();
   } catch (err) {
-    alert("لم يتم الإرسال، حاول مرة أخرى · Not sent, please try again");
+    alert(T("لم يتم الإرسال، حاول مرة أخرى", "Not sent, please try again"));
     $("send").disabled = false;
   }
-  $("send").textContent = "إرسال البلاغ · Send report";
+  $("send").textContent = T("إرسال البلاغ", "Send report");
 });
 $("again").addEventListener("click", () => location.reload());
 
@@ -229,7 +229,8 @@ async function loadMine() {
     const mine = all.filter(r => ids.includes(r.id)); if (!mine.length) return;
     $("mine").replaceChildren(...mine.map(r => {
       const d = document.createElement("div");
-      d.textContent = `#${r.id} · ${(LABELS[r.category] || LABELS.other)[0]} · ${STATUS[r.status] || r.status}`;
+      const lb = LABELS[r.category] || LABELS.other, st = STATUS[r.status];
+      d.textContent = `#${r.id} · ${T(lb[0], lb[1])} · ${st ? T(st[0], st[1]) : r.status}`;
       return d;
     }));
     $("mineCard").classList.remove("hidden");
@@ -242,15 +243,17 @@ let deferred = null;
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 addEventListener("beforeinstallprompt", e => {
   e.preventDefault(); deferred = e; $("installCard").classList.remove("hidden");
-  $("installText").textContent = "ثبّته على شاشتك الرئيسية مثل أي تطبيق · Add it to your home screen like any app";
+  $("installText").textContent = T("ثبّته على شاشتك الرئيسية مثل أي تطبيق", "Add it to your home screen like any app");
   $("installBtn").classList.remove("hidden");
 });
 $("installBtn").addEventListener("click", async () => { if (deferred) { deferred.prompt(); deferred = null; $("installCard").classList.add("hidden"); } });
 if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
   $("installCard").classList.remove("hidden");
-  $("installText").textContent = "في سفاري: اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية» · In Safari: tap Share ⬆️ then “Add to Home Screen”";
+  $("installText").textContent = T("في سفاري: اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»", "In Safari: tap Share ⬆️ then “Add to Home Screen”");
 }
 </script>
 </body>
 </html>
 """
+
+APP_HTML = fill(APP_HTML)

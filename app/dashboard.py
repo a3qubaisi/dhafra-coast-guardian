@@ -1,13 +1,14 @@
 """Public live map of reports, plus status controls for responders (admin token)."""
+from .i18n import HEAD as LANG_HEAD, TOGGLE, fill, title_en
 from .pwa import head_tags
 
 DASHBOARD_HTML = """<!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dhafra Coast Guardian | حارس ساحل الظفرة</title>
-""" + head_tags("Coast Guardian", "#0b5d6b") + """
+<title>حارس ساحل الظفرة</title>
+""" + title_en("Dhafra Coast Guardian") + LANG_HEAD + head_tags("Coast Guardian", "#0b5d6b") + """
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -19,14 +20,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
            justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; }
   header h1 { margin:0; font-size:20px; }
   header p { margin:2px 0 0; opacity:.85; font-size:14px; }
-  .ar { direction:rtl; text-align:right; }
+  .hdr { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .hdr .lang { color:#fff; }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
            gap:12px; padding:16px 20px 0; }
   .tile { background:#fff; border-radius:10px; padding:12px 14px; }
   .tile b { display:block; font-size:26px; color:var(--sea); }
   .tile span { font-size:13px; color:var(--muted); }
   main { display:grid; grid-template-columns:2fr 1fr; gap:16px; padding:16px 20px 24px; }
-  #map { height:70vh; min-height:380px; border-radius:10px; }
+  #map { height:70vh; min-height:380px; border-radius:10px; direction:ltr; }
   #list { background:#fff; border-radius:10px; padding:8px 12px; max-height:70vh; overflow:auto; }
   .item { border-bottom:1px solid #eee; padding:10px 0; font-size:14px; }
   .item:last-child { border-bottom:0; }
@@ -44,12 +45,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <body>
 <header>
   <div>
-    <h1>Dhafra Coast Guardian · حارس ساحل الظفرة</h1>
-    <p>Live reports of waste, oil and wildlife at risk across Al Dhafra · بلاغات مباشرة من الظفرة</p>
+    <h1>🌊 {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1>
+    <p>{{بلاغات مباشرة عن النفايات وبقع الزيت والحياة البرية في خطر في منطقة الظفرة|Live reports of waste, oil and wildlife at risk across Al Dhafra}}</p>
   </div>
-  <a href="/app" style="background:#fff;color:#0b5d6b;padding:8px 14px;border-radius:20px;text-decoration:none;font-weight:600">📷 أبلغ عن مشكلة · Report a problem</a>
-  <label class="tokenbox">Responder token
-    <input id="token" type="password" placeholder="optional"></label>
+  <div class="hdr">""" + TOGGLE + """
+  <a href="/app" style="background:#fff;color:#0b5d6b;padding:8px 14px;border-radius:20px;text-decoration:none;font-weight:600">📷 {{أبلغ عن مشكلة|Report a problem}}</a>
+  <label class="tokenbox">{{رمز فريق الاستجابة|Responder token}}
+    <input id="token" type="password" data-ph-ar="اختياري" data-ph-en="optional"></label></div>
 </header>
 <section class="tiles" id="tiles"></section>
 <main>
@@ -58,14 +60,21 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 </main>
 <script>
 const COLORS = {waste:"#c47f17", oil:"#3d3d3d", wildlife:"#c0392b", other:"#2f7d32"};
-const LABELS = {waste:"Waste · نفايات", oil:"Oil · زيت", wildlife:"Wildlife · حياة برية",
-                other:"Other · أخرى"};
-const STATUS = {open:"Open · مفتوح", in_progress:"In progress · قيد المعالجة",
-                cleaned:"Cleaned · تم التنظيف", dismissed:"Dismissed · مستبعد"};
-const map = L.map("map").setView([23.6, 53.4], 8);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-  {maxZoom:18, attribution:"&copy; OpenStreetMap"}).addTo(map);
-const layer = L.layerGroup().addTo(map);
+const LABELS = {waste:T("نفايات","Waste"), oil:T("بقعة زيت","Oil"), wildlife:T("حياة برية","Wildlife"),
+                other:T("أخرى","Other")};
+const STATUS = {open:T("مفتوح","Open"), in_progress:T("قيد المعالجة","In progress"),
+                cleaned:T("تم التنظيف","Cleaned"), dismissed:T("مستبعد","Dismissed")};
+// If the map library can't load (no internet to the map server), the list and numbers still work.
+const HAS_MAP = typeof window.L !== "undefined";
+const map = HAS_MAP ? L.map("map").setView([23.6, 53.4], 8) : null;
+if (HAS_MAP) {
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {maxZoom:18, attribution:"&copy; OpenStreetMap"}).addTo(map);
+} else {
+  document.getElementById("map").style.display = "none";
+  document.querySelector("main").style.gridTemplateColumns = "1fr";
+}
+const layer = HAS_MAP ? L.layerGroup().addTo(map) : {clearLayers() {}};
 const tokenInput = document.getElementById("token");
 try { tokenInput.value = localStorage.getItem("cg_token") || ""; } catch (e) {}
 tokenInput.addEventListener("input", () => {
@@ -84,34 +93,39 @@ async function setStatus(id, status) {
   const r = await fetch(`/api/reports/${id}/status`, {method:"POST",
     headers:{"Content-Type":"application/json","X-Admin-Token":tokenInput.value},
     body:JSON.stringify({status})});
-  if (!r.ok) { alert("Not saved: check the responder token."); return; }
+  if (!r.ok) { alert(T("لم يتم الحفظ: تأكد من رمز فريق الاستجابة.", "Not saved: check the responder token.")); return; }
   load();
+}
+
+function when(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleString(T("ar-AE", "en-GB"), {dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai"});
 }
 
 function render(reports) {
   layer.clearLayers();
   const list = document.getElementById("list");
   list.replaceChildren();
-  if (!reports.length) list.append(el("p", "No reports yet · لا توجد بلاغات بعد"));
+  if (!reports.length) list.append(el("p", T("لا توجد بلاغات بعد", "No reports yet")));
   reports.forEach(r => {
     const color = COLORS[r.category] || "#555";
     const done = r.status === "cleaned" || r.status === "dismissed";
-    if (r.lat != null && r.lon != null) {
+    if (HAS_MAP && r.lat != null && r.lon != null) {
       const m = L.circleMarker([r.lat, r.lon], {radius: 6 + r.severity * 3, color,
         fillColor: color, fillOpacity: done ? 0.2 : 0.7}).addTo(layer);
       const pop = el("div");
       pop.append(el("b", `#${r.id} ${LABELS[r.category] || r.category}`), el("br"),
-                 el("span", r.summary_en || ""), el("br"),
-                 el("span", r.summary_ar || "", "ar"));
+                 el("span", T(r.summary_ar || r.summary_en || "", r.summary_en || r.summary_ar || "")));
       m.bindPopup(pop);
     }
     const item = el("div", undefined, "item");
     const tag = el("span", LABELS[r.category] || r.category, "tag");
     tag.style.background = color;
-    item.append(tag, el("span", `  #${r.id} · severity ${r.severity}/3`, "status"),
-                el("div", r.summary_en || ""), el("div", r.summary_ar || "", "ar"),
-                el("div", `${STATUS[r.status] || r.status} · ${r.created_at.replace("T"," ").slice(0,16)} UTC`, "status"));
-    if (r.photo) { const img = el("img"); img.src = `/media/${r.photo}`; img.alt = "Report photo";
+    item.append(tag, el("span", `  #${r.id} · ${T("الخطورة", "severity")} ${r.severity}/3`, "status"),
+                el("div", T(r.summary_ar || r.summary_en || "", r.summary_en || r.summary_ar || "")),
+                el("div", `${STATUS[r.status] || r.status} · ${when(r.created_at)}`, "status"));
+    if (r.photo) { const img = el("img"); img.src = `/media/${r.photo}`; img.alt = T("صورة البلاغ", "Report photo");
                    img.loading = "lazy"; item.append(img); }
     const admin = el("div", undefined, "admin");
     admin.style.display = tokenInput.value ? "flex" : "none";
@@ -119,7 +133,7 @@ function render(reports) {
       const b = el("button", STATUS[s]); b.onclick = () => setStatus(r.id, s); admin.append(b);
     });
     item.append(admin);
-    item.onclick = (e) => { if (e.target.tagName !== "BUTTON" && r.lat != null) map.setView([r.lat, r.lon], 13); };
+    item.onclick = (e) => { if (HAS_MAP && e.target.tagName !== "BUTTON" && r.lat != null) map.setView([r.lat, r.lon], 13); };
     list.append(item);
   });
 }
@@ -127,9 +141,9 @@ function render(reports) {
 function renderStats(s) {
   const tiles = document.getElementById("tiles");
   tiles.replaceChildren();
-  [[s.reports, "Reports · بلاغات"], [s.by_status.cleaned || 0, "Cleaned · تم تنظيفها"],
-   [(s.by_status.open || 0) + (s.by_status.in_progress || 0), "Still open · مفتوحة"],
-   [s.reporters, "Reporters · مبلّغون"], [s.volunteers, "Volunteers · متطوعون"]]
+  [[s.reports, T("بلاغات", "Reports")], [s.by_status.cleaned || 0, T("تم تنظيفها", "Cleaned")],
+   [(s.by_status.open || 0) + (s.by_status.in_progress || 0), T("مفتوحة", "Still open")],
+   [s.reporters, T("مبلّغون", "Reporters")], [s.volunteers, T("متطوعون", "Volunteers")]]
   .forEach(([n, label]) => { const t = el("div", undefined, "tile");
     t.append(el("b", String(n)), el("span", label)); tiles.append(t); });
 }
@@ -146,3 +160,5 @@ setInterval(load, 30000);
 </body>
 </html>
 """
+
+DASHBOARD_HTML = fill(DASHBOARD_HTML)
