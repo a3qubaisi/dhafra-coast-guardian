@@ -73,7 +73,7 @@ APP_HTML = """<!DOCTYPE html>
 </head>
 <body>
 <header>
-  <div><h1>🌊 {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1></div>
+  <div><h1><img src="/icon-64.png" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-inline-end:4px"> {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1></div>
   <div class="hdr">""" + TOGGLE + """<a href="/">🗺️ {{الخريطة|Map}}</a></div>
 </header>
 <main>

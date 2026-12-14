@@ -23,7 +23,7 @@ logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="Dhafra Coast Guardian")
 pwa.register(app, name="Dhafra Coast Guardian · حارس ساحل الظفرة", short="Coast Guardian",
              description="Report waste, oil and harmed wildlife in Al Dhafra in seconds.",
-             color="#0b5d6b", background="#f4ead7", start_url="/app", shell=["/app", "/"])
+             color="#0b5d6b", background="#f4ead7", start_url="/app", shell=["/app", "/"], version="v2")
 
 MAX_PHOTO = 10 * 1024 * 1024
 MAX_AUDIO = 10 * 1024 * 1024

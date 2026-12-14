@@ -45,7 +45,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <body>
 <header>
   <div>
-    <h1>🌊 {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1>
+    <h1><img src="/icon-64.png" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-inline-end:4px"> {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1>
     <p>{{بلاغات مباشرة عن النفايات وبقع الزيت والحياة البرية في خطر في منطقة الظفرة|Live reports of waste, oil and wildlife at risk across Al Dhafra}}</p>
   </div>
   <div class="hdr">""" + TOGGLE + """

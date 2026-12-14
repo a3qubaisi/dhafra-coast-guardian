@@ -238,7 +238,7 @@ def test_installable_app_files(client):
     page = client.get("/app")
     assert page.status_code == 200 and "manifest.webmanifest" in page.text and "/sw.js" in page.text
     m = client.get("/manifest.webmanifest").json()
-    assert m["start_url"] == "/app" and m["display"] == "standalone" and len(m["icons"]) == 2
+    assert m["start_url"] == "/app" and m["display"] == "standalone" and len(m["icons"]) == 4 and {i["purpose"] for i in m["icons"]} == {"any", "maskable"}
     assert "serviceWorker" in client.get("/").text
     sw = client.get("/sw.js")
     assert sw.headers["content-type"].startswith("application/javascript") and "/app" in sw.text
