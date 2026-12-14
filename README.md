@@ -3,6 +3,9 @@
 **Tatweer Hackathon Edition 2 · Track 1: Environment**
 Team Lafy: Abdulla Alqubaisi, Eissa Alqubaisi, Reem Alqubaisi
 
+**▶️ Demo video:** [docs/demo.mp4](docs/demo.mp4) — a real run of the working app on a phone (recorded with the same code that is deployed).
+
+
 Anyone on a beach, island, mangrove or campsite in Al Dhafra can report waste, an oil
 sheen or harmed wildlife in seconds on WhatsApp, in Arabic or English, by photo, voice
 note or text. AI classifies the report and rates how urgent it is, it appears on a
