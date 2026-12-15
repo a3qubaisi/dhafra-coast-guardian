@@ -105,7 +105,7 @@ HOME_HTML = """<!DOCTYPE html>
 
 <section class="hero">
   <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">{{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1>
-  <p class="eyebrow">{{احمِ ساحل وصحراء الظفرة|Protect Al Dhafra's coast and desert}}</p>
+  <p class="eyebrow">{{ساحل وصحراء الظفرة|Al Dhafra's coast and desert}}</p>
   <p class="lead">{{صوّر النفايات أو بقعة الزيت أو الحيوان المصاب وأرسلها، والذكاء الاصطناعي يصنفها ويحطها على الخريطة لفرق التنظيف|Snap waste, an oil patch or a hurt animal and send it — AI sorts it and puts it on the map for the clean-up teams}}</p>
   <div class="actions">
     <a class="btn main" href="/app">📷 {{أبلغ عن مشكلة|Report a problem}}</a>
