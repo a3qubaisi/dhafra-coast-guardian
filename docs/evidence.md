@@ -7,7 +7,7 @@ Milestone 3 testing, 15 December 2026. Testers are people outside our team. We s
 | Date | Place | Report type | Reported by | Status |
 | --- | --- | --- | --- | --- |
 | 15 Dec 2026, 21:16 | Al Dhafra (inland) | Visual pollution: a run-down building with dumped furniture (photo + GPS) | Private-sector manager | Open (report #7) |
-| 15 Dec 2026, 21:41 | Abu Dhabi | Visual pollution: overflowing street bins (photo + GPS) | University student | Open (report #8) |
+| 15 Dec 2026, 21:41 | Abu Dhabi | Visual pollution: large bins left on the pavement (photo + GPS) | University student | Open (report #8) |
 
 Both reports are on the live map: https://dhafra-coast-guardian.onrender.com/map
 
