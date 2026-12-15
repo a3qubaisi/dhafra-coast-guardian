@@ -109,7 +109,7 @@ HOME_HTML = """<!DOCTYPE html>
   <p class="lead">{{صوّر النفايات أو بقعة الزيت أو الحيوان المصاب وأرسلها، والذكاء الاصطناعي يصنفها ويحطها على الخريطة لفرق التنظيف|Snap waste, an oil patch or a hurt animal and send it — AI sorts it and puts it on the map for the clean-up teams}}</p>
   <div class="actions">
     <a class="btn main" href="/app">📷 {{أبلغ عن مشكلة|Report a problem}}</a>
-    <a class="btn alt" href="/map">🗺️ {{شوف الخريطة|See the map}}</a>
+    <a class="btn alt" href="/map">🗺️ {{الخريطة|Map}}</a>
   </div>
   <div class="stats" aria-live="polite">
     <div class="stat"><b id="sReports">–</b><span>{{بلاغات|Reports}}</span></div>
