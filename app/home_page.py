@@ -147,8 +147,7 @@ HOME_HTML = """<!DOCTYPE html>
 </section>
 
 <footer>
-  {{نحفظ فقط صورة المشكلة ووصفها وموقعها، ولا نطلب اسمك أو رقمك. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location — no name or number. Please don't photograph people's faces.}}<br>
-  {{تطبيق تقدر تثبته على تلفونك من صفحة البلاغ.|You can install it on your phone from the report page.}}
+  {{نحفظ فقط صورة المشكلة ووصفها وموقعها. اسمك في قائمة الأبطال اختياري وتقدر تكتب اسم مستعار. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location. Your name on the heroes list is optional and can be a nickname. Please don't photograph people's faces.}}
 </footer>
 
 <script>

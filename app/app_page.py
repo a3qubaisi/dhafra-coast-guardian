@@ -146,7 +146,7 @@ APP_HTML = """<!DOCTYPE html>
       <button type="button" id="heroSave">{{حفظ|Save}}</button>
     </div>
     <p class="msg" id="heroMsg" role="status"></p>
-    <p class="hint">{{بلاغاتك تبقى مجهولة. اسمك يظهر في القائمة بس إذا كتبته. لا تكتب رقمك.|Your reports stay anonymous. Your name shows on the list only if you write one. Don't use your phone number.}}</p>
+    <p class="hint">{{بلاغاتك تبقى مجهولة. اسمك يظهر في القائمة بس إذا كتبته، ولا تكتب رقم تلفونك مكان الاسم.|Your reports stay anonymous. Your name shows on the list only if you write one — please don't use your phone number as a name.}}</p>
   </div>
 
   <div id="mineCard" class="card hidden">
@@ -154,7 +154,7 @@ APP_HTML = """<!DOCTYPE html>
     <div id="mine" class="mine"></div>
   </div>
 
-  <p class="privacy">{{نحفظ فقط صورة المشكلة ووصفها وموقعها، ولا نطلب اسمك أو رقمك. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location — no name or number. Please don't photograph faces.}}</p>
+  <p class="privacy">{{نحفظ فقط صورة المشكلة ووصفها وموقعها. اسمك في قائمة الأبطال اختياري وتقدر تكتب اسم مستعار. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location. Your name on the heroes list is optional and can be a nickname. Please don't photograph people's faces.}}</p>
 </main>
 
 <script>
