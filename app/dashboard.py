@@ -73,7 +73,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <script>
 const COLORS = {waste:"#c47f17", oil:"#3d3d3d", wildlife:"#c0392b", visual:"#8e44ad", other:"#2f7d32"};
 const LABELS = {waste:T("نفايات","Waste"), oil:T("بقعة زيت","Oil"), wildlife:T("حياة برية","Wildlife"),
-                visual:T("تشويه بصري","Visual pollution"), other:T("أخرى","Other")};
+                visual:T("تشويه منظر","Visual pollution"), other:T("أخرى","Other")};
 const STATUS = {open:T("مفتوح","Open"), in_progress:T("قيد المعالجة","In progress"),
                 cleaned:T("تم التنظيف","Cleaned"), dismissed:T("مستبعد","Dismissed")};
 // If the map library can't load (no internet to the map server), the list and numbers still work.

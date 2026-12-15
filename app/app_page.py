@@ -163,7 +163,7 @@ APP_HTML = """<!DOCTYPE html>
 const $ = id => document.getElementById(id);
 function note(id, text, ok) { const m = $(id); if (!m) return; m.textContent = text || ""; m.className = "msg " + (ok ? "ok" : "bad"); }
 const LABELS = {waste:["نفايات","Waste","#c47f17"], oil:["بقعة زيت","Oil","#3d3d3d"],
-  wildlife:["حياة برية","Wildlife","#c0392b"], visual:["تشويه بصري","Visual pollution","#8e44ad"], other:["أخرى","Other","#2f7d32"]};
+  wildlife:["حياة برية","Wildlife","#c0392b"], visual:["تشويه منظر","Visual pollution","#8e44ad"], other:["أخرى","Other","#2f7d32"]};
 const STATUS = {open:["مفتوح","Open"], in_progress:["قيد المعالجة","In progress"],
   cleaned:["تم التنظيف","Cleaned"], dismissed:["مستبعد","Dismissed"]};
 let photo = null, audio = null, audioType = "", pos = null, recorder = null, chunks = [];

@@ -17,7 +17,7 @@ LABELS = {
     "waste": ("Waste / litter", "نفايات / مخلفات"),
     "oil": ("Oil or chemical sheen", "بقعة زيت أو مواد كيميائية"),
     "wildlife": ("Wildlife or mangroves at risk", "حياة برية أو قرم في خطر"),
-    "visual": ("Visual pollution (eyesore)", "تشويه بصري"),
+    "visual": ("Visual pollution (eyesore)", "تشويه منظر"),
     "other": ("Other environmental issue", "مشكلة بيئية أخرى"),
 }
 

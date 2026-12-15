@@ -380,7 +380,7 @@ def test_hero_prize_contact_is_private(client):
 
 def test_visual_pollution_is_understood():
     from app import ai
-    for text in ("تشويه منضر", "تشويه بصري", "بيت مهجور", "graffiti on the wall"):
+    for text in ("تشويه منضر", "تشويه منظر", "بيت مهجور", "graffiti on the wall"):
         assert ai.keyword_classify(text)["category"] == "visual", text
     assert ai.keyword_classify("plastic bottles on the beach")["category"] == "waste"
 
