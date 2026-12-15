@@ -113,7 +113,7 @@ def list_reports(include_awaiting: bool = False) -> list[dict]:
         query += " WHERE status != 'awaiting_location'"
     with connect() as c:
         rows = c.execute(query + " ORDER BY id DESC").fetchall()
-    return [{k: r[k] for k in r.keys() if k != "reporter"} for r in rows]
+    return [{**{k: r[k] for k in r.keys() if k != "reporter"}, "sample": r["reporter"] == "sample"} for r in rows]
 
 
 def stats() -> dict:
@@ -122,7 +122,7 @@ def stats() -> dict:
             "SELECT status, COUNT(*) n FROM reports WHERE status != 'awaiting_location'"
             " GROUP BY status").fetchall()
         reporters = c.execute(
-            "SELECT COUNT(DISTINCT reporter) FROM reports").fetchone()[0]
+            "SELECT COUNT(DISTINCT reporter) FROM reports WHERE reporter != 'sample'").fetchone()[0]
         vols = c.execute("SELECT COUNT(*) FROM volunteers").fetchone()[0]
     by_status = {r["status"]: r["n"] for r in rows}
     return {"reports": sum(by_status.values()), "by_status": by_status,
@@ -209,7 +209,7 @@ def month_start() -> str:
 def scores(since: str | None = None) -> dict[str, dict]:
     """reporter -> {points, reports}. Dismissed and unfinished reports earn nothing."""
     query = ("SELECT reporter, created_at, photo, status FROM reports "
-             "WHERE status NOT IN ('awaiting_location','dismissed')")
+             "WHERE status NOT IN ('awaiting_location','dismissed') AND reporter != 'sample'")
     args = ()
     if since:
         query += " AND created_at >= ?"

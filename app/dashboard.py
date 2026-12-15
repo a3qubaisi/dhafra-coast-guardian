@@ -120,14 +120,17 @@ function render(reports) {
       const m = L.circleMarker([r.lat, r.lon], {radius: 6 + r.severity * 3, color,
         fillColor: color, fillOpacity: done ? 0.2 : 0.7}).addTo(layer);
       const pop = el("div");
-      pop.append(el("b", `#${r.id} ${LABELS[r.category] || r.category}`), el("br"),
+      pop.append(el("b", `#${r.id} ${LABELS[r.category] || r.category}${r.sample ? " · " + T("مثال", "Sample") : ""}`), el("br"),
                  el("span", T(r.summary_ar || r.summary_en || "", r.summary_en || r.summary_ar || "")));
       m.bindPopup(pop);
     }
     const item = el("div", undefined, "item");
     const tag = el("span", LABELS[r.category] || r.category, "tag");
     tag.style.background = color;
-    item.append(tag, el("span", `  #${r.id} · ${T("الخطورة", "severity")} ${r.severity}/3`, "status"),
+    item.append(tag);
+    if (r.sample) { const s = el("span", T("مثال", "Sample"), "tag"); s.style.background = "#8a7f72"; s.style.marginInlineStart = "6px";
+                    s.title = T("بلاغ تجريبي للعرض", "Example report for the demo"); item.append(s); }
+    item.append(el("span", `  #${r.id} · ${T("الخطورة", "severity")} ${r.severity}/3`, "status"),
                 el("div", T(r.summary_ar || r.summary_en || "", r.summary_en || r.summary_ar || "")),
                 el("div", `${STATUS[r.status] || r.status} · ${when(r.created_at)}`, "status"));
     if (r.photo) { const img = el("img"); img.src = `/media/${r.photo}`; img.alt = T("صورة البلاغ", "Report photo");

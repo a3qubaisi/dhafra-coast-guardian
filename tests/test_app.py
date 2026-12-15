@@ -339,3 +339,17 @@ def test_security_limits_and_local_map(client, monkeypatch):
     codes = [client.post("/api/report", data={"device_id": "device-123456", "lat": 23.6, "lon": 53.4,
                                                "text": "plastic on the beach"}).status_code for _ in range(21)]
     assert codes[:20] == [200] * 20 and codes[20] == 429
+
+
+def test_samples_only_when_empty_and_not_scored(client, monkeypatch):
+    from app import samples, db
+    monkeypatch.delenv("RENDER", raising=False); monkeypatch.delenv("SEED_DEMO", raising=False)
+    assert samples.load() == 0                                   # off unless on Render / SEED_DEMO
+    monkeypatch.setenv("SEED_DEMO", "1")
+    assert samples.load() == len(samples.SAMPLES)
+    assert samples.load() == 0                                   # never twice
+    reps = client.get("/api/reports").json()
+    assert len(reps) == len(samples.SAMPLES) and all(r["sample"] for r in reps) and all(r["lat"] for r in reps)
+    assert client.get("/api/stats").json()["reporters"] == 0
+    assert db.scores() == {}
+    assert client.get("/api/leaderboard").json()["heroes"] == [] if "heroes" in client.get("/api/leaderboard").json() else True

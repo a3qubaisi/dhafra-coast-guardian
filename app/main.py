@@ -270,6 +270,12 @@ async def telegram_update(request: Request):
 
 
 @app.on_event("startup")
+def load_samples() -> None:
+    from . import samples
+    samples.load()
+
+
+@app.on_event("startup")
 def connect_telegram() -> None:
     if base_url():
         telegram.set_webhook(base_url() + "/telegram")
