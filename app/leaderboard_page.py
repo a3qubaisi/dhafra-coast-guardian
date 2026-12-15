@@ -151,7 +151,7 @@ async function load(period) {
     const r = el("div", "row" + (MY && h.name === MY ? " me" : ""));
     const av = el("div", "av", initials(h.name)); av.style.background = color(h.name);
     const who = el("div", "who"); who.append(el("b", null, h.name),
-      el("small", null, `${h.level.icon} ${T(h.level.ar, h.level.en)} · ${nf(h.reports)} ${T("بلاغ", "reports")}`));
+      el("small", null, `${h.level.icon} ${T(h.level.ar, h.level.en)} · ${nf(h.reports)} ${T(h.reports >= 3 && h.reports <= 10 ? "بلاغات" : "بلاغ", h.reports === 1 ? "report" : "reports")}`));
     r.append(el("div", "rk", nf(h.rank)), av, who, el("div", "pts", "⭐ " + nf(h.points)));
     list.append(r);
   });
