@@ -4,9 +4,14 @@ Flow: a resident sends a photo, voice note or text on WhatsApp -> AI classifies 
 the bot asks for the location -> the report goes on the live map and nearby
 volunteers who opted in (JOIN) get an alert -> responders mark it cleaned.
 """
+import hmac
+import io
 import logging
 import os
 import re
+import threading
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
@@ -24,6 +29,76 @@ app = FastAPI(title="Dhafra Coast Guardian")
 pwa.register(app, name="Dhafra Coast Guardian · حارس ساحل الظفرة", short="Coast Guardian",
              description="Report waste, oil and harmed wildlife in Al Dhafra in seconds.",
              color="#0b5d6b", background="#f4ead7", start_url="/app", shell=["/app", "/"], version="v2")
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    # the app needs the camera, the microphone (voice notes) and GPS (where the problem is)
+    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self)")
+    return response
+
+
+def client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return (forwarded.split(",")[0].strip() if forwarded else "") or (request.client.host if request.client else "?")
+
+
+class Limiter:
+    """Small in-memory rate limit per visitor: at most `count` actions every `seconds`."""
+
+    def __init__(self, count: int, seconds: int):
+        self.count, self.seconds, self.hits, self.lock = count, seconds, defaultdict(deque), threading.Lock()
+
+    def check(self, key: str) -> None:
+        if os.getenv("RATE_LIMITS", "on") == "off":
+            return
+        now = time.monotonic()
+        with self.lock:
+            hits = self.hits[key]
+            while hits and now - hits[0] > self.seconds:
+                hits.popleft()
+            if len(hits) >= self.count:
+                raise HTTPException(status_code=429, detail="Too many requests, please wait a few minutes")
+            hits.append(now)
+
+
+LIMIT_REPORT = Limiter(20, 600)     # reports from the app per visitor
+LIMIT_HERO = Limiter(30, 600)       # leaderboard name changes
+LIMIT_ADMIN = Limiter(10, 600)      # wrong responder tokens
+
+
+def clean_image(data: bytes) -> tuple[bytes, str] | None:
+    """Only real photos get stored. Re-saving drops hidden data (phone model, time, the photo's own GPS)."""
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(io.BytesIO(data)) as im:
+            im = ImageOps.exif_transpose(im)
+            im.thumbnail((1600, 1600))
+            out = io.BytesIO()
+            im.convert("RGB").save(out, "JPEG", quality=86)
+            return out.getvalue(), "image/jpeg"
+    except Exception:
+        return None
+
+
+LEAFLET = Path(__file__).parent / "static" / "leaflet"
+LEAFLET_FILES = {"leaflet.js": "application/javascript", "leaflet.css": "text/css",
+                 "images/marker-icon.png": "image/png", "images/marker-icon-2x.png": "image/png",
+                 "images/marker-shadow.png": "image/png", "images/layers.png": "image/png",
+                 "images/layers-2x.png": "image/png"}
+
+
+@app.get("/leaflet/{name:path}", include_in_schema=False)
+def leaflet_file(name: str):
+    """The map library, served by the app itself so the map works on a weak connection."""
+    if name not in LEAFLET_FILES:
+        raise HTTPException(status_code=404)
+    return FileResponse(LEAFLET / name, media_type=LEAFLET_FILES[name],
+                        headers={"Cache-Control": "public, max-age=2592000"})
+
 
 MAX_PHOTO = 10 * 1024 * 1024
 MAX_AUDIO = 10 * 1024 * 1024
@@ -127,7 +202,9 @@ def process(sender: str, text: str = "", media: bytes = b"", ctype: str = "",
         if ctype.startswith("audio"):
             text = f"{text} {ai.transcribe(media, ctype)}".strip()
         elif ctype.startswith("image"):
-            image, image_type = media, ctype
+            cleaned = clean_image(media)
+            if cleaned is not None:
+                image, image_type = cleaned
 
     if not text and image is None:
         return HELP_TEXT
@@ -220,6 +297,7 @@ def mobile_app():
 
 @app.post("/api/report")
 async def api_report(
+    request: Request,
     device_id: str = Form(...),
     lat: float = Form(...),
     lon: float = Form(...),
@@ -227,6 +305,7 @@ async def api_report(
     photo: UploadFile | None = File(None),
     audio: UploadFile | None = File(None),
 ):
+    LIMIT_REPORT.check(client_ip(request))
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise HTTPException(status_code=400, detail="Invalid location")
     if not 8 <= len(device_id) <= 64:
@@ -239,6 +318,11 @@ async def api_report(
         image_type = photo.content_type or "image/jpeg"
         if not image_type.startswith("image"):
             raise HTTPException(status_code=400, detail="Photo must be an image")
+        if image:
+            cleaned = await run_in_threadpool(clean_image, image)
+            if cleaned is None:
+                raise HTTPException(status_code=400, detail="Photo must be an image")
+            image, image_type = cleaned
         image = image or None
     text = (text or "").strip()[:1000]
     if audio is not None:
@@ -300,6 +384,7 @@ async def api_me(request: Request):
 
 @app.post("/api/hero")
 async def api_hero(request: Request):
+    LIMIT_HERO.check(client_ip(request))
     body = await request.json()
     reporter = app_reporter(body.get("device_id"))
     name = clean_hero_name(body.get("name", ""))
@@ -327,7 +412,8 @@ def api_stats():
 async def update_status(report_id: int, request: Request,
                         x_admin_token: str = Header(None)):
     expected = os.getenv("ADMIN_TOKEN")
-    if not expected or x_admin_token != expected:
+    if not expected or not hmac.compare_digest(str(x_admin_token or ""), expected):
+        LIMIT_ADMIN.check(client_ip(request))
         raise HTTPException(status_code=401, detail="Admin token required")
     payload = await request.json()
     if not db.set_status(report_id, str(payload.get("status", ""))):

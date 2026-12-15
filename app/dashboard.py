@@ -9,8 +9,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>حارس ساحل الظفرة</title>
 """ + title_en("Dhafra Coast Guardian") + LANG_HEAD + head_tags("Coast Guardian", "#0b5d6b") + """
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="/leaflet/leaflet.css">
+<script src="/leaflet/leaflet.js"></script>
 <style>
   :root { --sea:#0b5d6b; --sand:#f4ead7; --ink:#1d2b2f; --muted:#5d6b70; }
   * { box-sizing:border-box; }
@@ -52,7 +52,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   <a href="/app" style="background:#fff;color:#0b5d6b;padding:8px 14px;border-radius:20px;text-decoration:none;font-weight:600">📷 {{أبلغ عن مشكلة|Report a problem}}</a>
   <a href="/leaderboard" style="color:#fff;padding:8px 6px;text-decoration:none;font-weight:600">🏆 {{الأبطال|Heroes}}</a>
   <label class="tokenbox">{{رمز فريق الاستجابة|Responder token}}
-    <input id="token" type="password" data-ph-ar="اختياري" data-ph-en="optional"></label></div>
+    <input id="token" type="password" data-ph-ar="اختياري" data-ph-en="optional"></label>
+  <span id="tokenMsg" role="status" style="color:#ffd9d3;font-size:13px"></span></div>
 </header>
 <section class="tiles" id="tiles"></section>
 <main>
@@ -94,7 +95,10 @@ async function setStatus(id, status) {
   const r = await fetch(`/api/reports/${id}/status`, {method:"POST",
     headers:{"Content-Type":"application/json","X-Admin-Token":tokenInput.value},
     body:JSON.stringify({status})});
-  if (!r.ok) { alert(T("لم يتم الحفظ: تأكد من رمز فريق الاستجابة.", "Not saved: check the responder token.")); return; }
+  const msg = document.getElementById("tokenMsg");
+  if (!r.ok) { msg.textContent = r.status === 429 ? T("محاولات كثيرة، انتظر ١٠ دقائق.", "Too many tries, wait 10 minutes.")
+                                                  : T("لم يتم الحفظ: تأكد من رمز فريق الاستجابة.", "Not saved: check the responder token."); return; }
+  msg.textContent = "";
   load();
 }
 

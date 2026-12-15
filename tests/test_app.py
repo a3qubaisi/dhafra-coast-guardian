@@ -7,6 +7,12 @@ USER = "whatsapp:+971500000001"
 VOLUNTEER = "whatsapp:+971500000002"
 
 
+def real_jpeg(color=(30, 120, 140)) -> bytes:
+    import io
+    from PIL import Image
+    out = io.BytesIO(); Image.new("RGB", (40, 30), color).save(out, "JPEG"); return out.getvalue()
+
+
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
@@ -65,13 +71,13 @@ def test_second_report_has_no_privacy_note(client):
 
 def test_photo_report_is_saved_and_served(client, monkeypatch):
     from app import main
-    monkeypatch.setattr(main.whatsapp, "fetch_media", lambda url: b"\xff\xd8fakejpeg")
+    monkeypatch.setattr(main.whatsapp, "fetch_media", lambda url: real_jpeg())
     send(client, Body="dead turtle", NumMedia="1", MediaUrl0="https://example/img",
          MediaContentType0="image/jpeg")
     send(client, Latitude="24.2", Longitude="53.1")
     r = client.get("/api/reports").json()[0]
     assert r["category"] == "wildlife" and r["photo"] == "1.jpg"
-    assert client.get("/media/1.jpg").content == b"\xff\xd8fakejpeg"
+    assert client.get("/media/1.jpg").content[:2] == b"\xff\xd8"
     assert client.get("/media/../test.db").status_code == 404
 
 
@@ -156,7 +162,7 @@ def test_telegram_full_flow(client, monkeypatch):
     sent = []
     monkeypatch.setattr(main.telegram, "send_message",
                         lambda chat, text, ask_location=False: sent.append((chat, text, ask_location)) or True)
-    monkeypatch.setattr(main.telegram, "download", lambda fid: b"\xff\xd8tgphoto")
+    monkeypatch.setattr(main.telegram, "download", lambda fid: real_jpeg())
     headers = {"X-Telegram-Bot-Api-Secret-Token": telegram.secret()}
 
     client.post("/telegram", json=tg_update(chat_id=777, text="/join"), headers=headers)
@@ -205,7 +211,7 @@ def test_app_report_with_photo_and_gps(client, monkeypatch):
     send(client, From=VOLUNTEER, Body="JOIN")
     r = client.post("/api/report", data={"device_id": DEVICE, "lat": "24.12", "lon": "52.73",
                                          "text": "plastic bottles and nets"},
-                    files={"photo": ("p.jpg", b"\xff\xd8app", "image/jpeg")})
+                    files={"photo": ("p.jpg", real_jpeg(), "image/jpeg")})
     assert r.status_code == 200
     rep = r.json()
     assert rep["category"] == "waste" and rep["id"] == 1
@@ -257,7 +263,7 @@ def test_audio_extension():
 # --- Leaderboard: أبطال الظفرة ---------------------------------------------
 
 def _report(client, device, photo=False, text="plastic bottles on the beach"):
-    files = {"photo": ("p.jpg", b"\xff\xd8img", "image/jpeg")} if photo else None
+    files = {"photo": ("p.jpg", real_jpeg(), "image/jpeg")} if photo else None
     r = client.post("/api/report", data={"device_id": device, "lat": "23.1", "lon": "53.7", "text": text},
                     files=files)
     assert r.status_code == 200, r.text
@@ -316,3 +322,20 @@ def test_leaderboard_page_and_links(client):
     page = client.get("/leaderboard")
     assert page.status_code == 200 and "أبطال الظفرة" in page.text and "Al Dhafra Heroes" in page.text
     assert 'href="/leaderboard"' in client.get("/").text and 'href="/leaderboard"' in client.get("/app").text
+
+
+
+def test_security_limits_and_local_map(client, monkeypatch):
+    from app import main
+    r = client.get("/app")
+    assert r.headers["x-frame-options"] == "DENY" and "geolocation=(self)" in r.headers["permissions-policy"]
+    assert client.get("/leaflet/leaflet.js").status_code == 200 and client.get("/leaflet/../main.py").status_code == 404
+    assert "unpkg.com" not in client.get("/").text
+    bad = client.post("/api/report", data={"device_id": "device-123456", "lat": 23.6, "lon": 53.4},
+                      files={"photo": ("p.jpg", b"not an image", "image/jpeg")})
+    assert bad.status_code == 400
+    monkeypatch.setenv("RATE_LIMITS", "on")
+    main.LIMIT_REPORT.hits.clear()
+    codes = [client.post("/api/report", data={"device_id": "device-123456", "lat": 23.6, "lon": 53.4,
+                                               "text": "plastic on the beach"}).status_code for _ in range(21)]
+    assert codes[:20] == [200] * 20 and codes[20] == 429

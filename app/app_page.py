@@ -17,7 +17,11 @@ APP_HTML = """<!DOCTYPE html>
          background:var(--sand); color:var(--ink); padding-bottom:env(safe-area-inset-bottom); }
   header { background:var(--sea); color:#fff; padding:calc(14px + env(safe-area-inset-top)) 18px 14px;
            display:flex; align-items:center; justify-content:space-between; gap:10px; }
-  header h1 { margin:0; font-size:19px; } header small { display:block; opacity:.8; font-size:12px; }
+  header h1 { margin:0; font-size:19px; white-space:nowrap; }
+  @media (max-width:420px) { header h1 { font-size:16px; } header h1 img { width:26px !important; height:26px !important; } }
+  @media (max-width:380px) { header { padding-left:12px; padding-right:12px; gap:6px; } header h1 { font-size:14.5px; }
+    header a, header .lang { font-size:12px; padding:5px 8px; } header > div { gap:5px !important; } }
+  @media (max-width:340px) { header .mapword { display:none; } header h1 { font-size:13.5px; } } header small { display:block; opacity:.8; font-size:12px; }
   header a { color:#fff; font-size:13px; text-decoration:none; border:1px solid #ffffff66;
              padding:6px 10px; border-radius:20px; white-space:nowrap; }
   main { max-width:520px; margin:0 auto; padding:14px; }
@@ -49,6 +53,8 @@ APP_HTML = """<!DOCTYPE html>
   .heroStat { margin:6px 0 10px; font-size:15px; } .heroLink { color:#5fe0c8; font-weight:700; text-decoration:none; white-space:nowrap; }
   .heroRow { display:flex; gap:8px; } .heroRow input { flex:1; min-width:0; padding:11px; border-radius:10px; border:0; font:inherit; }
   .heroRow button { border:0; border-radius:10px; background:#5fe0c8; color:#062a2e; font:inherit; font-weight:800; padding:0 18px; cursor:pointer; }
+  .msg { font-size:13px; margin:8px 0 0; min-height:0; } .msg:empty { display:none; }
+  .msg.ok { color:#1d7a4a; } .msg.bad { color:#b3261e; }
   .hint { font-size:12px; margin:8px 0 0; } label.f { display:block; font-size:13px; margin:4px 0 6px; }
   .gain { display:inline-block; margin-top:6px; background:#e6f7f3; color:#0b5d6b; border-radius:12px; padding:4px 10px; font-weight:700; }
   .privacy { font-size:12px; color:var(--muted); text-align:center; margin:10px 4px 20px; }
@@ -74,7 +80,7 @@ APP_HTML = """<!DOCTYPE html>
 <body>
 <header>
   <div><h1><img src="/icon-64.png" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-inline-end:4px"> {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1></div>
-  <div class="hdr">""" + TOGGLE + """<a href="/">🗺️ {{الخريطة|Map}}</a></div>
+  <div class="hdr">""" + TOGGLE + """<a href="/" aria-label="Map">🗺️<span class="mapword"> {{الخريطة|Map}}</span></a></div>
 </header>
 <main>
   <div id="installCard" class="card install hidden">
@@ -100,6 +106,7 @@ APP_HTML = """<!DOCTYPE html>
     <div class="card">
       <h2>{{٢. رسالة صوتية (اختياري)|2. Voice note (optional)}}</h2>
       <button type="button" id="rec" class="big">🎙️ {{سجّل|Record}}</button>
+      <p class="msg bad" id="recMsg" role="status"></p>
       <audio id="playback" controls></audio>
     </div>
 
@@ -115,6 +122,7 @@ APP_HTML = """<!DOCTYPE html>
     </div>
 
     <button id="send" class="send" disabled>{{إرسال البلاغ|Send report}}</button>
+    <p class="msg bad" id="sendMsg" role="status"></p>
   </form>
 
   <div id="result" class="card hidden">
@@ -135,6 +143,7 @@ APP_HTML = """<!DOCTYPE html>
       <input id="heroName" type="text" maxlength="24" autocomplete="nickname" data-ph-ar="اسم مستعار، مثال: حارس المرفأ" data-ph-en="Nickname, e.g. Mirfa Guardian">
       <button type="button" id="heroSave">{{حفظ|Save}}</button>
     </div>
+    <p class="msg" id="heroMsg" role="status"></p>
     <p class="hint">{{بلاغاتك تبقى مجهولة. اسمك يظهر في القائمة بس إذا كتبته. لا تكتب رقمك.|Your reports stay anonymous. Your name shows on the list only if you write one. Don't use your phone number.}}</p>
   </div>
 
@@ -148,6 +157,7 @@ APP_HTML = """<!DOCTYPE html>
 
 <script>
 const $ = id => document.getElementById(id);
+function note(id, text, ok) { const m = $(id); if (!m) return; m.textContent = text || ""; m.className = "msg " + (ok ? "ok" : "bad"); }
 const LABELS = {waste:["نفايات","Waste","#c47f17"], oil:["بقعة زيت","Oil","#3d3d3d"],
   wildlife:["حياة برية","Wildlife","#c0392b"], other:["أخرى","Other","#2f7d32"]};
 const STATUS = {open:["مفتوح","Open"], in_progress:["قيد المعالجة","In progress"],
@@ -196,7 +206,7 @@ $("rec").addEventListener("click", async () => {
       $("rec").classList.remove("on"); $("rec").textContent = "🎙️ " + T("إعادة التسجيل", "Record again"); ready();
     };
     recorder.start(); $("rec").classList.add("on"); $("rec").textContent = "⏹️ " + T("إيقاف", "Stop");
-  } catch (e) { alert(T("لم نتمكن من استخدام الميكروفون", "Microphone not available")); }
+  } catch (e) { note("recMsg", T("اسمح للموقع يستخدم المايك من إعدادات المتصفح، أو اكتب الوصف تحت.", "Allow the microphone in your browser settings, or type a description below."), false); }
 });
 $("text").addEventListener("input", ready);
 
@@ -225,7 +235,8 @@ $("form").addEventListener("submit", async e => {
   if (audio) fd.append("audio", audio, "voice." + (audioType.includes("mp4") ? "m4a" : "webm"));
   try {
     const r = await fetch("/api/report", {method: "POST", body: fd});
-    if (!r.ok) throw new Error(await r.text());
+    if (!r.ok) throw Object.assign(new Error(await r.text()), {code: r.status});
+    note("sendMsg", "");
     const rep = await r.json();
     const [ar, en, color] = LABELS[rep.category] || LABELS.other;
     $("resultBody").innerHTML = "";
@@ -243,7 +254,9 @@ $("form").addEventListener("submit", async e => {
     save("cg_mine", [rep.id, ...store("cg_mine", [])].slice(0, 30));
     $("form").classList.add("hidden"); $("result").classList.remove("hidden"); loadMine();
   } catch (err) {
-    alert(T("لم يتم الإرسال، حاول مرة أخرى", "Not sent, please try again"));
+    note("sendMsg", err.code === 429 ? T("أرسلت بلاغات كثيرة، انتظر شوي وحاول مرة ثانية.", "Too many reports — please wait a few minutes.")
+      : String(err.message).includes("image") ? T("الملف مب صورة، اختر صورة ثانية.", "That file isn't a photo — please choose a photo.")
+      : T("لم يتم الإرسال، تأكد من الإنترنت وحاول مرة أخرى.", "Not sent — check your internet and try again."), false);
     $("send").disabled = false;
   }
   $("send").textContent = T("إرسال البلاغ", "Send report");
@@ -289,11 +302,12 @@ $("heroSave").addEventListener("click", async () => {
   try {
     const r = await fetch("/api/hero", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({device_id: device, name: $("heroName").value.trim()})});
-    if (r.status === 409) alert(T("هذا الاسم مستخدم، اختر اسماً آخر", "That name is taken, please choose another"));
-    else if (!r.ok) alert(T("الاسم من ٢ إلى ٢٤ حرف، بدون رقم هاتف", "Name: 2–24 letters, no phone numbers"));
+    if (r.status === 409) note("heroMsg", T("هذا الاسم مستخدم، اختر اسماً آخر", "That name is taken, please choose another"), false);
+    else if (r.status === 429) note("heroMsg", T("محاولات كثيرة، انتظر شوي.", "Too many tries, please wait a bit."), false);
+    else if (!r.ok) note("heroMsg", T("الاسم من ٢ إلى ٢٤ حرف، بدون رقم هاتف", "Name: 2–24 letters, no phone numbers"), false);
     else { const h = await r.json(); showHero(h);
-      alert(h.name ? T("تم! اسمك الحين في قائمة الأبطال", "Done! Your name is now on the heroes list") : T("تم إخفاء اسمك من القائمة", "Your name is removed from the list")); }
-  } catch (e) { alert(T("لم يتم الحفظ، حاول مرة أخرى", "Not saved, please try again")); }
+      note("heroMsg", h.name ? T("✅ تم! اسمك الحين في قائمة الأبطال", "✅ Done! Your name is now on the heroes list") : T("✅ تم إخفاء اسمك من القائمة", "✅ Your name is removed from the list"), true); }
+  } catch (e) { note("heroMsg", T("لم يتم الحفظ، حاول مرة أخرى", "Not saved, please try again"), false); }
   $("heroSave").disabled = false;
 });
 loadHero();
