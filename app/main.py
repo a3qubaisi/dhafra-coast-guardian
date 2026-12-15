@@ -487,3 +487,24 @@ def media(name: str):
 @app.get("/health")
 def health():
     return {"ok": True, "ai": bool(os.getenv("OPENAI_API_KEY"))}
+
+
+@app.on_event("startup")
+def keep_awake() -> None:
+    """Render's free plan stops the server after 15 quiet minutes and its disk is wiped, so the
+    sellers' products and reports would be lost. A light request to our own address every
+    10 minutes keeps it running. Turn it off with KEEP_AWAKE=off."""
+    url = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not url or os.getenv("KEEP_AWAKE", "on") == "off":
+        return
+
+    def loop() -> None:
+        import httpx
+        while True:
+            time.sleep(600)
+            try:
+                httpx.get(url + "/health", timeout=20)
+            except Exception:
+                pass
+
+    threading.Thread(target=loop, name="keep-awake", daemon=True).start()
