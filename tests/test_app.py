@@ -119,8 +119,11 @@ def test_status_update_requires_token(client):
 
 
 def test_dashboard_and_health(client):
-    page = client.get("/")
-    assert page.status_code == 200 and "حارس ساحل الظفرة" in page.text
+    page = client.get("/map")
+    assert page.status_code == 200 and "حارس ساحل الظفرة" in page.text and "leaflet" in page.text
+    home = client.get("/")
+    assert home.status_code == 200 and 'href="/app"' in home.text and 'href="/map"' in home.text
+    assert client.get("/hero-1344.webp").headers["content-type"] == "image/webp" and client.get("/hero-999.webp").status_code == 404
     assert client.get("/health").json() == {"ok": True, "ai": False}
 
 
@@ -330,7 +333,7 @@ def test_security_limits_and_local_map(client, monkeypatch):
     r = client.get("/app")
     assert r.headers["x-frame-options"] == "DENY" and "geolocation=(self)" in r.headers["permissions-policy"]
     assert client.get("/leaflet/leaflet.js").status_code == 200 and client.get("/leaflet/../main.py").status_code == 404
-    assert "unpkg.com" not in client.get("/").text
+    assert "unpkg.com" not in client.get("/map").text
     bad = client.post("/api/report", data={"device_id": "device-123456", "lat": 23.6, "lon": 53.4},
                       files={"photo": ("p.jpg", b"not an image", "image/jpeg")})
     assert bad.status_code == 400

@@ -16,13 +16,18 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
          color:var(--ink); background:var(--sand); }
-  header { background:var(--sea); color:#fff; padding:16px 20px; display:flex;
-           justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; }
+  /* transparent top bar on the sand, like the home page */
+  header { background:transparent; color:var(--sea); padding:16px 20px 4px; display:flex;
+           justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center; }
   header h1 { margin:0; font-size:20px; }
-  header p { margin:2px 0 0; opacity:.85; font-size:14px; }
-  .hdr { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .hdr .lang { color:#fff; }
+  header p { margin:2px 0 0; color:var(--muted); font-size:14px; }
+  .hdr { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .hdr .lang { color:var(--sea); border-color:var(--sea); background:rgba(255,255,255,.72); }
+  .hdr .go { background:var(--sea); color:#fff; padding:8px 14px; border-radius:20px; text-decoration:none; font-weight:700; white-space:nowrap; }
+  .hdr .ln { color:var(--sea); border:1px solid var(--sea); background:rgba(255,255,255,.72); padding:7px 12px;
+             border-radius:20px; text-decoration:none; font-weight:600; white-space:nowrap; }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
-           gap:12px; padding:16px 20px 0; }
+           gap:12px; padding:12px 20px 0; }
   .tile { background:#fff; border-radius:10px; padding:12px 14px; }
   .tile b { display:block; font-size:26px; color:var(--sea); }
   .tile span { font-size:13px; color:var(--muted); }
@@ -37,23 +42,23 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   .admin { margin-top:6px; display:none; gap:4px; flex-wrap:wrap; }
   .admin button { font-size:12px; padding:4px 8px; border:1px solid var(--sea);
                   background:#fff; color:var(--sea); border-radius:6px; cursor:pointer; }
-  .tokenbox { font-size:12px; color:#fff; }
-  .tokenbox input { font-size:12px; padding:3px 6px; border-radius:4px; border:0; width:120px; }
+  .tokenbox { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .tokenbox input { font-size:12px; padding:6px 8px; border-radius:14px; border:1px solid #cfd8d6; width:120px; background:#fff; }
   @media (max-width:800px) { main { grid-template-columns:1fr; } #map { height:50vh; } }
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1><img src="/icon-64.png" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-inline-end:4px"> {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1>
+    <h1><a href="/" style="color:inherit;text-decoration:none"><img src="/icon-64.png" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-inline-end:4px"> {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</a></h1>
     <p>{{بلاغات مباشرة عن النفايات وبقع الزيت والحياة البرية في خطر في منطقة الظفرة|Live reports of waste, oil and wildlife at risk across Al Dhafra}}</p>
   </div>
   <div class="hdr">""" + TOGGLE + """
-  <a href="/app" style="background:#fff;color:#0b5d6b;padding:8px 14px;border-radius:20px;text-decoration:none;font-weight:600">📷 {{أبلغ عن مشكلة|Report a problem}}</a>
-  <a href="/leaderboard" style="color:#fff;padding:8px 6px;text-decoration:none;font-weight:600">🏆 {{الأبطال|Heroes}}</a>
+  <a class="go" href="/app">📷 {{أبلغ عن مشكلة|Report a problem}}</a>
+  <a class="ln" href="/leaderboard">🏆 {{الأبطال|Heroes}}</a>
   <label class="tokenbox">{{رمز فريق الاستجابة|Responder token}}
     <input id="token" type="password" data-ph-ar="اختياري" data-ph-en="optional"></label>
-  <span id="tokenMsg" role="status" style="color:#ffd9d3;font-size:13px"></span></div>
+  <span id="tokenMsg" role="status" style="color:#b3261e;font-size:13px"></span></div>
 </header>
 <section class="tiles" id="tiles"></section>
 <main>
@@ -70,8 +75,17 @@ const STATUS = {open:T("مفتوح","Open"), in_progress:T("قيد المعال�
 const HAS_MAP = typeof window.L !== "undefined";
 const map = HAS_MAP ? L.map("map").setView([23.6, 53.4], 8) : null;
 if (HAS_MAP) {
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    {maxZoom:18, attribution:"&copy; OpenStreetMap"}).addTo(map);
+  // CARTO's map of OpenStreetMap data: loads from the live site and from a saved file alike
+  const base = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    {maxZoom:19, subdomains:"abcd", attribution:"&copy; OpenStreetMap contributors &copy; CARTO"}).addTo(map);
+  // backup map if that one can't load
+  let tileErrors = 0;
+  base.on("tileerror", () => {
+    if (++tileErrors !== 6) return;
+    map.removeLayer(base);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      {maxZoom:19, attribution:"Tiles &copy; Esri"}).addTo(map);
+  });
 } else {
   document.getElementById("map").style.display = "none";
   document.querySelector("main").style.gridTemplateColumns = "1fr";
@@ -151,7 +165,8 @@ function renderStats(s) {
   tiles.replaceChildren();
   [[s.reports, T("بلاغات", "Reports")], [s.by_status.cleaned || 0, T("تم تنظيفها", "Cleaned")],
    [(s.by_status.open || 0) + (s.by_status.in_progress || 0), T("مفتوحة", "Still open")],
-   [s.reporters, T("مبلّغون", "Reporters")], [s.volunteers, T("متطوعون", "Volunteers")]]
+   [(window._reports || []).filter(r => r.severity >= 3 && (r.status === "open" || r.status === "in_progress")).length,
+    T("عاجلة", "Urgent")]]
   .forEach(([n, label]) => { const t = el("div", undefined, "tile");
     t.append(el("b", String(n)), el("span", label)); tiles.append(t); });
 }
@@ -161,6 +176,10 @@ async function load() {
     fetch("/api/reports").then(r => r.json()), fetch("/api/stats").then(r => r.json())]);
   window._reports = reports;
   render(reports); renderStats(stats);
+  if (HAS_MAP && !window._fitted) {
+    const pts = reports.filter(r => r.lat != null && r.lon != null).map(r => [r.lat, r.lon]);
+    if (pts.length) { map.fitBounds(pts, {padding:[40, 40], maxZoom:11}); window._fitted = true; }
+  }
 }
 load();
 setInterval(load, 30000);

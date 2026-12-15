@@ -23,12 +23,13 @@ from . import ai, db, pwa, telegram, whatsapp
 from .app_page import APP_HTML
 from .leaderboard_page import LEADERBOARD_HTML
 from .dashboard import DASHBOARD_HTML
+from .home_page import HOME_HTML
 
 logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="Dhafra Coast Guardian")
 pwa.register(app, name="Dhafra Coast Guardian · حارس ساحل الظفرة", short="Coast Guardian",
              description="Report waste, oil and harmed wildlife in Al Dhafra in seconds.",
-             color="#0b5d6b", background="#f4ead7", start_url="/app", shell=["/app", "/"], version="v2")
+             color="#0b5d6b", background="#f4ead7", start_url="/app", shell=["/app", "/", "/map"], version="v3")
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
@@ -400,8 +401,21 @@ async def api_hero(request: Request):
 
 
 @app.get("/", response_class=HTMLResponse)
+def home():
+    return HOME_HTML
+
+
+@app.get("/map", response_class=HTMLResponse)
 def dashboard():
     return DASHBOARD_HTML
+
+
+@app.get("/hero-{width}.webp", include_in_schema=False)
+def hero_image(width: int):
+    path = Path(__file__).parent / "static" / f"hero-{width}.webp"
+    if width not in (756, 1344) or not path.is_file():
+        raise HTTPException(status_code=404)
+    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "public, max-age=604800"})
 
 
 @app.get("/api/reports")

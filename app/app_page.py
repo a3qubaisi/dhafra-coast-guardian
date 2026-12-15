@@ -15,19 +15,20 @@ APP_HTML = """<!DOCTYPE html>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
          background:var(--sand); color:var(--ink); padding-bottom:env(safe-area-inset-bottom); }
-  header { background:var(--sea); color:#fff; padding:calc(14px + env(safe-area-inset-top)) 18px 14px;
+  header { background:transparent; color:var(--sea); padding:calc(14px + env(safe-area-inset-top)) 18px 6px;
            display:flex; align-items:center; justify-content:space-between; gap:10px; }
   header h1 { margin:0; font-size:19px; white-space:nowrap; }
   @media (max-width:420px) { header h1 { font-size:16px; } header h1 img { width:26px !important; height:26px !important; } }
   @media (max-width:380px) { header { padding-left:12px; padding-right:12px; gap:6px; } header h1 { font-size:14.5px; }
     header a, header .lang { font-size:12px; padding:5px 8px; } header > div { gap:5px !important; } }
   @media (max-width:340px) { header .mapword { display:none; } header h1 { font-size:13.5px; } } header small { display:block; opacity:.8; font-size:12px; }
-  header a { color:#fff; font-size:13px; text-decoration:none; border:1px solid #ffffff66;
-             padding:6px 10px; border-radius:20px; white-space:nowrap; }
+  header a { color:var(--sea); font-size:13px; text-decoration:none; border:1px solid var(--sea);
+             background:rgba(255,255,255,.72); padding:6px 10px; border-radius:20px; white-space:nowrap; }
+  header h1 a { border:0; background:none; padding:0; font-size:inherit; }
   main { max-width:520px; margin:0 auto; padding:14px; }
   .card { background:#fff; border-radius:14px; padding:14px; margin-bottom:12px; }
   .card h2 { margin:0 0 8px; font-size:16px; }
-  .hdr { display:flex; gap:8px; align-items:center; } .hdr .lang { color:#fff; padding:6px 12px; font-size:13px; }
+  .hdr { display:flex; gap:8px; align-items:center; } .hdr .lang { color:var(--sea); border-color:var(--sea); background:rgba(255,255,255,.72); padding:6px 12px; font-size:13px; }
   .big { display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
          border:2px dashed var(--sea2); border-radius:12px; background:#f7fbfb; color:var(--sea);
          font-size:17px; padding:16px; cursor:pointer; font-family:inherit; }
@@ -37,7 +38,7 @@ APP_HTML = """<!DOCTYPE html>
   textarea { width:100%; min-height:70px; border:1px solid #d9d2c3; border-radius:10px; padding:10px;
              font-family:inherit; font-size:15px; resize:vertical; }
   .status { font-size:14px; } .status.ok { color:var(--ok); } .status.bad { color:var(--warn); }
-  .send { width:100%; background:var(--sea); color:#fff; border:0; border-radius:14px; padding:16px;
+  .send { margin-bottom:14px; width:100%; background:var(--sea); color:#fff; border:0; border-radius:14px; padding:16px;
           font-size:18px; font-family:inherit; cursor:pointer; }
   .send:disabled { background:#9bb5ba; }
   .link { background:none; border:0; color:var(--sea); text-decoration:underline; font-family:inherit;
@@ -63,24 +64,25 @@ APP_HTML = """<!DOCTYPE html>
   @media (hover:hover) and (pointer:fine) { .phone { display:none; } .pc { display:inline; } }
   /* wide screens: two-column layout instead of a stretched phone screen */
   @media (min-width:900px) {
-    header { padding:18px max(28px, calc((100vw - 1100px) / 2)); }
+    header { padding:18px max(28px, calc((100vw - 1100px) / 2 + 28px)); }
     header h1 { font-size:24px; } header small { font-size:13px; }
     main { max-width:1100px; padding:24px 28px; }
     .intro { display:flex; gap:14px; margin-bottom:18px; }
     .intro div { flex:1; background:#fff; border-radius:14px; padding:14px 16px; font-size:14px; }
     .intro b { display:block; font-size:22px; color:var(--sea); }
     #form { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
-    #form .card { margin:0; min-height:150px; }
-    #form .send { grid-column:1 / -1; }
+    #form .card { margin:0; height:100%; }
+    #form { align-items:stretch; }
+    #form .send { grid-column:1 / -1; margin-bottom:0; }
     #preview { max-height:320px; }
-    #result, #mineCard, #installCard, #hero { max-width:720px; margin:0 auto 14px; }
+    #result, #mineCard, #installCard, #hero { max-width:none; margin:16px 0 0; }
   }
 </style>
 </head>
 <body>
 <header>
-  <div><h1><img src="/icon-64.png" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-inline-end:4px"> {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</h1></div>
-  <div class="hdr">""" + TOGGLE + """<a href="/" aria-label="Map">🗺️<span class="mapword"> {{الخريطة|Map}}</span></a></div>
+  <div><h1><a href="/" style="color:inherit;text-decoration:none"><img src="/icon-64.png" alt="" width="30" height="30" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-inline-end:4px"> {{حارس ساحل الظفرة|Dhafra Coast Guardian}}</a></h1></div>
+  <div class="hdr">""" + TOGGLE + """<a href="/map" aria-label="Map">🗺️<span class="mapword"> {{الخريطة|Map}}</span></a></div>
 </header>
 <main>
   <div id="installCard" class="card install hidden">
@@ -128,7 +130,7 @@ APP_HTML = """<!DOCTYPE html>
   <div id="result" class="card hidden">
     <h2>✅ {{تم إرسال البلاغ|Report sent}}</h2>
     <div id="resultBody"></div>
-    <p><a id="resultMap" href="/">{{عرض على الخريطة|See it on the map}}</a></p>
+    <p><a id="resultMap" href="/map">{{عرض على الخريطة|See it on the map}}</a></p>
     <button id="again" class="send">{{بلاغ جديد|New report}}</button>
   </div>
 
