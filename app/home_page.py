@@ -98,8 +98,6 @@ HOME_HTML = """<!DOCTYPE html>
 <nav class="top" id="top">
   <a class="name" href="/">{{حارس ساحل الظفرة|Dhafra Coast Guardian}}</a>
   <div class="right">""" + TOGGLE + """
-    <a class="ghost" href="/map" aria-label="Map">🗺️<span class="w"> {{الخريطة|Map}}</span></a>
-    <a class="pill" href="/app">📷 {{أبلغ|Report}}</a>
   </div>
 </nav>
 
