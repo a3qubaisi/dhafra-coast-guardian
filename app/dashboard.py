@@ -58,9 +58,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   <a class="ln" href="/leaderboard">🏆 {{الأبطال|Heroes}}</a>
   <label class="tokenbox">{{رمز فريق الاستجابة|Responder token}}
     <input id="token" type="password" data-ph-ar="اختياري" data-ph-en="optional"></label>
-  <span id="tokenMsg" role="status" style="color:#b3261e;font-size:13px"></span></div>
+  <span id="tokenMsg" role="status" style="color:#b3261e;font-size:13px"></span>
+  <button type="button" id="winBtn" class="ln" style="display:none;cursor:pointer;font:inherit;font-weight:600">🏆 {{الفائزون|Winners}}</button></div>
 </header>
 <section class="tiles" id="tiles"></section>
+<section id="winners" style="display:none;margin:12px 20px 0;background:#fff;border-radius:10px;padding:12px 14px">
+  <b>🏆 {{الفائزون هذا الشهر — للتواصل وتسليم الجوائز|This month's winners — for contacting and giving prizes}}</b>
+  <div id="winList" style="margin-top:8px;font-size:14px"></div>
+</section>
 <main>
   <div id="map"></div>
   <div id="list"></div>
@@ -169,6 +174,27 @@ function renderStats(s) {
   .forEach(([n, label]) => { const t = el("div", undefined, "tile");
     t.append(el("b", String(n)), el("span", label)); tiles.append(t); });
 }
+
+const winBtn = document.getElementById("winBtn");
+function showWinBtn() { winBtn.style.display = tokenInput.value ? "inline-block" : "none"; }
+tokenInput.addEventListener("input", showWinBtn); showWinBtn();
+winBtn.addEventListener("click", async () => {
+  const box = document.getElementById("winners"), list = document.getElementById("winList"), msg = document.getElementById("tokenMsg");
+  const r = await fetch("/api/admin/winners?period=month", {headers: {"X-Admin-Token": tokenInput.value}});
+  if (!r.ok) { msg.textContent = r.status === 429 ? T("محاولات كثيرة، انتظر ١٠ دقائق.", "Too many tries, wait 10 minutes.")
+                                                   : T("رمز فريق الاستجابة غلط.", "Wrong responder token."); return; }
+  msg.textContent = "";
+  const d = await r.json(); list.replaceChildren();
+  if (!d.winners.length) list.append(el("div", T("ما في أبطال هذا الشهر بعد.", "No heroes this month yet.")));
+  d.winners.forEach(w => {
+    const row = el("div"); row.style.padding = "4px 0";
+    row.append(el("span", `${w.rank}. ${w.name} · ${w.points} ⭐ · `));
+    if (w.contact) { const a = el("a", w.contact); a.href = "tel:" + w.contact; a.dir = "ltr"; row.append(a); }
+    else row.append(el("span", T("بدون رقم", "no number"), "status"));
+    list.append(row);
+  });
+  box.style.display = "block";
+});
 
 async function load() {
   const [reports, stats] = await Promise.all([

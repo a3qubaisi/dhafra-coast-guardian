@@ -145,8 +145,10 @@ APP_HTML = """<!DOCTYPE html>
       <input id="heroName" type="text" maxlength="24" autocomplete="nickname" data-ph-ar="اسم مستعار، مثال: حارس المرفأ" data-ph-en="Nickname, e.g. Mirfa Guardian">
       <button type="button" id="heroSave">{{حفظ|Save}}</button>
     </div>
+    <label class="f" for="heroPhone" style="margin-top:10px">{{رقمك للتواصل إذا فزت بجائزة (اختياري)|Your number, so we can reach you if you win a prize (optional)}}</label>
+    <div class="heroRow"><input id="heroPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" placeholder="05X XXX XXXX"></div>
     <p class="msg" id="heroMsg" role="status"></p>
-    <p class="hint">{{بلاغاتك تبقى مجهولة. اسمك يظهر في القائمة بس إذا كتبته، ولا تكتب رقم تلفونك مكان الاسم.|Your reports stay anonymous. Your name shows on the list only if you write one — please don't use your phone number as a name.}}</p>
+    <p class="hint">{{بلاغاتك تبقى مجهولة. اسمك يظهر في القائمة بس إذا كتبته. رقمك ما يظهر لأحد، بس فريق المسابقة يشوفه عشان يتواصل معك إذا فزت.|Your reports stay anonymous. Your name shows on the list only if you write one. Your number is never shown — only the competition team sees it, to contact you if you win.}}</p>
   </div>
 
   <div id="mineCard" class="card hidden">
@@ -154,7 +156,7 @@ APP_HTML = """<!DOCTYPE html>
     <div id="mine" class="mine"></div>
   </div>
 
-  <p class="privacy">{{نحفظ فقط صورة المشكلة ووصفها وموقعها. اسمك في قائمة الأبطال اختياري وتقدر تكتب اسم مستعار. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location. Your name on the heroes list is optional and can be a nickname. Please don't photograph people's faces.}}</p>
+  <p class="privacy">{{نحفظ فقط صورة المشكلة ووصفها وموقعها. اسمك في قائمة الأبطال اختياري وتقدر تكتب اسم مستعار، ورقمك اختياري نستخدمه بس للتواصل معك إذا فزت بجائزة. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location. Your name on the heroes list is optional and can be a nickname; your number is optional and only used to contact you if you win a prize. Please don't photograph people's faces.}}</p>
 </main>
 
 <script>
@@ -291,6 +293,8 @@ function showHero(h) {
   if (lv.next_at) parts.push(T(`${nf(lv.next_at - h.points_all)} للمستوى «${lv.next_ar}»`, `${nf(lv.next_at - h.points_all)} to “${lv.next_en}”`));
   $("heroStat").textContent = h.points_all ? parts.join(" · ") : T("أرسل بلاغ واكسب نقاط", "Send a report to earn points");
   if (h.name != null && document.activeElement !== $("heroName")) $("heroName").value = h.name || "";
+  $("heroPhone").placeholder = h.contact_hint ? T("محفوظ: ", "Saved: ") + h.contact_hint : "05X XXX XXXX";
+  if (document.activeElement !== $("heroPhone")) $("heroPhone").value = "";
   try { if (h.name) localStorage.setItem("cg_hero_name", h.name); else localStorage.removeItem("cg_hero_name"); } catch (e) {}
 }
 async function loadHero() {
@@ -300,13 +304,17 @@ async function loadHero() {
   } catch (e) {}
 }
 $("heroSave").addEventListener("click", async () => {
+  if ($("heroPhone").value.trim() && !$("heroName").value.trim())
+    return note("heroMsg", T("اكتب اسمك في القائمة أول، عشان نعرف نتواصل مع مين إذا فزت.", "Write your name for the list first, so we know who to contact if you win."), false);
   $("heroSave").disabled = true;
   try {
     const r = await fetch("/api/hero", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({device_id: device, name: $("heroName").value.trim()})});
+      body: JSON.stringify({device_id: device, name: $("heroName").value.trim(), phone: $("heroPhone").value.trim()})});
     if (r.status === 409) note("heroMsg", T("هذا الاسم مستخدم، اختر اسماً آخر", "That name is taken, please choose another"), false);
     else if (r.status === 429) note("heroMsg", T("محاولات كثيرة، انتظر شوي.", "Too many tries, please wait a bit."), false);
-    else if (!r.ok) note("heroMsg", T("الاسم من ٢ إلى ٢٤ حرف، بدون رقم هاتف", "Name: 2–24 letters, no phone numbers"), false);
+    else if (!r.ok) { const d = await r.json().catch(() => ({}));
+      note("heroMsg", String(d.detail || "").includes("phone number for prizes") ? T("اكتب رقم تلفون صحيح، مثال 0501234567", "Enter a valid phone number, e.g. 0501234567")
+        : T("الاسم من ٢ إلى ٢٤ حرف، بدون رقم هاتف", "Name: 2–24 letters, no phone numbers"), false); }
     else { const h = await r.json(); showHero(h);
       note("heroMsg", h.name ? T("✅ تم! اسمك الحين في قائمة الأبطال", "✅ Done! Your name is now on the heroes list") : T("✅ تم إخفاء اسمك من القائمة", "✅ Your name is removed from the list"), true); }
   } catch (e) { note("heroMsg", T("لم يتم الحفظ، حاول مرة أخرى", "Not saved, please try again"), false); }

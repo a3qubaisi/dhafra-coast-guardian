@@ -147,7 +147,7 @@ HOME_HTML = """<!DOCTYPE html>
 </section>
 
 <footer>
-  {{نحفظ فقط صورة المشكلة ووصفها وموقعها. اسمك في قائمة الأبطال اختياري وتقدر تكتب اسم مستعار. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location. Your name on the heroes list is optional and can be a nickname. Please don't photograph people's faces.}}
+  {{نحفظ فقط صورة المشكلة ووصفها وموقعها. اسمك في قائمة الأبطال اختياري وتقدر تكتب اسم مستعار، ورقمك اختياري نستخدمه بس للتواصل معك إذا فزت بجائزة. يرجى عدم تصوير وجوه الناس.|We keep only the problem's photo, description and location. Your name on the heroes list is optional and can be a nickname; your number is optional and only used to contact you if you win a prize. Please don't photograph people's faces.}}
 </footer>
 
 <script>

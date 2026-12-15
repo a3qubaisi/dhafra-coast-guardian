@@ -397,7 +397,42 @@ async def api_hero(request: Request):
     name = clean_hero_name(body.get("name", ""))
     if not db.set_hero_name(reporter, name or None):
         raise HTTPException(status_code=409, detail="This name is taken")
+    if "phone" in body and name:
+        raw = str(body.get("phone") or "").strip()
+        phone = prize_phone(raw) if raw else None
+        if raw and phone is None:
+            raise HTTPException(status_code=400, detail="Enter a valid phone number for prizes")
+        db.set_hero_contact(reporter, phone)
     return db.my_score(reporter)
+
+
+def prize_phone(raw: str) -> str | None:
+    """UAE mobile in any common form (05x…, 5x…, 9715x…, +9715x…) → +9715x…; other countries with +."""
+    digits = re.sub(r"[^\d+]", "", raw.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")))
+    plus, digits = digits.startswith("+"), digits.lstrip("+")
+    if digits.startswith("00"):
+        plus, digits = True, digits[2:]
+    if re.fullmatch(r"05\d{8}", digits):
+        return "+971" + digits[1:]
+    if re.fullmatch(r"5\d{8}", digits):
+        return "+971" + digits
+    if re.fullmatch(r"9715\d{8}", digits):
+        return "+" + digits
+    if plus and re.fullmatch(r"[1-9]\d{7,14}", digits):
+        return "+" + digits
+    return None
+
+
+@app.get("/api/admin/winners")
+def api_winners(request: Request, period: str = "month", x_admin_token: str = Header(None)):
+    """Prize winners with their contact numbers: responder token only."""
+    expected = os.getenv("ADMIN_TOKEN")
+    if not expected or not hmac.compare_digest(str(x_admin_token or ""), expected):
+        LIMIT_ADMIN.check(client_ip(request))
+        raise HTTPException(status_code=401, detail="Admin token required")
+    if period not in ("month", "all"):
+        raise HTTPException(status_code=400, detail="period must be month or all")
+    return {"period": period, "winners": db.winners(period)}
 
 
 @app.get("/", response_class=HTMLResponse)

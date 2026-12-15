@@ -1,4 +1,4 @@
-"""SQLite storage. Phone numbers of reporters are stored only as salted hashes."""
+"""SQLite storage. Reporters are stored only as salted hashes; a hero may add a private prize-contact number (never shown publicly)."""
 import hashlib
 import os
 import sqlite3
@@ -172,6 +172,10 @@ LEVELS = [              # (minimum all-time points, Arabic, English, icon)
 
 def _heroes(c):
     c.executescript(HEROES_SCHEMA)
+    try:   # phone number so the organisers can reach prize winners; never shown publicly
+        c.execute("ALTER TABLE heroes ADD COLUMN contact TEXT")
+    except sqlite3.OperationalError:
+        pass
 
 
 def name_key(name: str) -> str:
@@ -192,6 +196,29 @@ def set_hero_name(reporter: str, name: str | None) -> bool:
                   "ON CONFLICT(reporter) DO UPDATE SET name=excluded.name, name_key=excluded.name_key",
                   (reporter, name, name_key(name), now()))
         return True
+
+
+def set_hero_contact(reporter: str, contact: str | None) -> bool:
+    """Private prize contact for someone on the heroes list. False if they have no name on the list."""
+    with connect() as c:
+        _heroes(c)
+        return c.execute("UPDATE heroes SET contact=? WHERE reporter=?", (contact, reporter)).rowcount == 1
+
+
+def hero_contact(reporter: str) -> str | None:
+    with connect() as c:
+        _heroes(c)
+        row = c.execute("SELECT contact FROM heroes WHERE reporter=?", (reporter,)).fetchone()
+        return row["contact"] if row else None
+
+
+def winners(period: str = "month", limit: int = 10) -> list[dict]:
+    """Top heroes with their private contact numbers, for the organisers only."""
+    board = leaderboard(period, limit)["heroes"]
+    with connect() as c:
+        _heroes(c)
+        contacts = {r["name"]: r["contact"] for r in c.execute("SELECT name, contact FROM heroes")}
+    return [{**h, "contact": contacts.get(h["name"])} for h in board]
 
 
 def hero_name(reporter: str) -> str | None:
@@ -275,6 +302,8 @@ def my_score(reporter: str) -> dict:
     if reporter in named and m["points"] > 0:
         ranked = [r for r, _ in _ranked(month) if r in named]
         rank = ranked.index(reporter) + 1
-    return {"name": hero_name(reporter), "points_month": m["points"], "reports_month": m["reports"],
+    contact = hero_contact(reporter)
+    return {"name": hero_name(reporter), "contact_hint": ("•••• " + contact[-4:]) if contact else None,
+            "points_month": m["points"], "reports_month": m["reports"],
             "points_all": a["points"], "reports_all": a["reports"], "rank_month": rank,
             "level": level(a["points"])}

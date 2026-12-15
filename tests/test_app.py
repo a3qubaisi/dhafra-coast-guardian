@@ -356,3 +356,23 @@ def test_samples_only_when_empty_and_not_scored(client, monkeypatch):
     assert client.get("/api/stats").json()["reporters"] == 0
     assert db.scores() == {}
     assert client.get("/api/leaderboard").json()["heroes"] == [] if "heroes" in client.get("/api/leaderboard").json() else True
+
+
+def test_hero_prize_contact_is_private(client):
+    dev = {"device_id": "device-prize-01"}
+    assert client.post("/api/report", data={**dev, "lat": 24.1, "lon": 53.4, "text": "plastic on the beach"}).status_code == 200
+    assert client.post("/api/hero", json={**dev, "name": "حارس المرفأ", "phone": "12"}).status_code == 400
+    me = client.post("/api/hero", json={**dev, "name": "حارس المرفأ", "phone": "050 123 4567"}).json()
+    assert me["contact_hint"] == "•••• 4567" and "contact" not in me
+    board = client.get("/api/leaderboard").text
+    assert "حارس المرفأ" in board and "4567" not in board and "+971" not in board
+    assert "4567" not in client.get("/api/reports").text
+    assert client.get("/api/admin/winners").status_code == 401
+    assert client.get("/api/admin/winners", headers={"X-Admin-Token": "wrong"}).status_code == 401
+    w = client.get("/api/admin/winners", headers={"X-Admin-Token": "secret"}).json()["winners"]
+    assert w[0]["name"] == "حارس المرفأ" and w[0]["contact"] == "+971501234567"
+    from app.main import prize_phone
+    assert prize_phone("0501234567") == prize_phone("+971 50 123 4567") == prize_phone("00971501234567") == "+971501234567"
+    assert prize_phone("٠٥٠١٢٣٤٥٦٧") == "+971501234567" and prize_phone("+44 7700 900123") == "+447700900123"
+    assert prize_phone("hello") is None and prize_phone("123") is None
+    assert client.post("/api/hero", json={**dev, "name": "حارس المرفأ", "phone": ""}).json()["contact_hint"] is None
