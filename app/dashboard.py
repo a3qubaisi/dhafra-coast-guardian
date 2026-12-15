@@ -75,16 +75,15 @@ const STATUS = {open:T("مفتوح","Open"), in_progress:T("قيد المعال�
 const HAS_MAP = typeof window.L !== "undefined";
 const map = HAS_MAP ? L.map("map").setView([23.6, 53.4], 8) : null;
 if (HAS_MAP) {
-  // CARTO's map of OpenStreetMap data: loads from the live site and from a saved file alike
-  const base = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    {maxZoom:19, subdomains:"abcd", attribution:"&copy; OpenStreetMap contributors &copy; CARTO"}).addTo(map);
+  // Esri's street map: no key and no site restriction, so it loads on the live site and from a saved file
+  const base = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    {maxZoom:19, attribution:"Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors"}).addTo(map);
   // backup map if that one can't load
   let tileErrors = 0;
   base.on("tileerror", () => {
     if (++tileErrors !== 6) return;
     map.removeLayer(base);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-      {maxZoom:19, attribution:"Tiles &copy; Esri"}).addTo(map);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"&copy; OpenStreetMap"}).addTo(map);
   });
 } else {
   document.getElementById("map").style.display = "none";
