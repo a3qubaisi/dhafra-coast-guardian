@@ -154,7 +154,7 @@ HOME_HTML = """<!DOCTYPE html>
   function onScroll() { top.classList.toggle('solid', scrollY > 40); }
   addEventListener('scroll', onScroll, {passive: true}); onScroll();
   var LABELS = {waste: ["نفايات", "Waste", "#c47f17"], oil: ["بقعة زيت", "Oil", "#3d3d3d"],
-                wildlife: ["حياة برية", "Wildlife", "#c0392b"], other: ["أخرى", "Other", "#2f7d32"]};
+                wildlife: ["حياة برية", "Wildlife", "#c0392b"], visual: ["تشويه بصري", "Visual pollution", "#8e44ad"], other: ["أخرى", "Other", "#2f7d32"]};
   var STATUS = {open: ["مفتوح", "Open"], in_progress: ["قيد المعالجة", "In progress"], cleaned: ["تم التنظيف", "Cleaned"],
                 dismissed: ["مستبعد", "Dismissed"]};
   function nf(n) { return Number(n || 0).toLocaleString('en-US'); }

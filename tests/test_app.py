@@ -376,3 +376,29 @@ def test_hero_prize_contact_is_private(client):
     assert prize_phone("٠٥٠١٢٣٤٥٦٧") == "+971501234567" and prize_phone("+44 7700 900123") == "+447700900123"
     assert prize_phone("hello") is None and prize_phone("123") is None
     assert client.post("/api/hero", json={**dev, "name": "حارس المرفأ", "phone": ""}).json()["contact_hint"] is None
+
+
+def test_visual_pollution_is_understood():
+    from app import ai
+    for text in ("تشويه منضر", "تشويه بصري", "بيت مهجور", "graffiti on the wall"):
+        assert ai.keyword_classify(text)["category"] == "visual", text
+    assert ai.keyword_classify("plastic bottles on the beach")["category"] == "waste"
+
+
+def test_testers_reports_come_back_after_a_wipe(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "w.db"))
+    monkeypatch.setenv("MEDIA_DIR", str(tmp_path / "media"))
+    monkeypatch.setenv("SEED_DEMO", "1")
+    from app import main
+    importlib.reload(main)
+    with TestClient(main.app) as c:
+        reports = {r["id"]: r for r in c.get("/api/reports").json()}
+        assert reports[7]["category"] == "visual" and not reports[7]["sample"]
+        assert reports[8]["created_at"] == "2026-12-15T17:41:43+00:00"
+        assert c.get("/media/7.jpg").status_code == 200
+        board = c.get("/api/leaderboard?period=all").json()
+        assert {h["name"]: h["points"] for h in board["heroes"]} == {"Falah Alq": 15, "خلفان": 15}
+        assert board["anonymous"] == 0
+    importlib.reload(main)
+    with TestClient(main.app) as c:                    # restart: nothing is added twice
+        assert len(c.get("/api/reports").json()) == 8

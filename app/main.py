@@ -272,8 +272,9 @@ async def telegram_update(request: Request):
 
 @app.on_event("startup")
 def load_samples() -> None:
-    from . import samples
+    from . import restore, samples
     samples.load()
+    restore.load(media_dir())
 
 
 @app.on_event("startup")

@@ -11,12 +11,13 @@ import os
 
 log = logging.getLogger(__name__)
 
-CATEGORIES = ("waste", "oil", "wildlife", "other")
+CATEGORIES = ("waste", "oil", "wildlife", "visual", "other")
 
 LABELS = {
     "waste": ("Waste / litter", "نفايات / مخلفات"),
     "oil": ("Oil or chemical sheen", "بقعة زيت أو مواد كيميائية"),
     "wildlife": ("Wildlife or mangroves at risk", "حياة برية أو قرم في خطر"),
+    "visual": ("Visual pollution (eyesore)", "تشويه بصري"),
     "other": ("Other environmental issue", "مشكلة بيئية أخرى"),
 }
 
@@ -28,12 +29,15 @@ KEYWORDS = {
                  "دلفين", "أطوم", "سمك", "حيوان", "قرم", "غزال", "مها", "ميت", "مصاب"],
     "waste": ["waste", "trash", "rubbish", "litter", "plastic", "bottle", "garbage", "net",
               "نفايات", "زبالة", "قمامة", "مخلفات", "بلاستيك", "علب", "قوارير", "شباك"],
+    "visual": ["eyesore", "graffiti", "abandoned", "derelict", "ugly", "visual", "vandal",
+               "تشويه", "تشوه", "منظر", "منضر", "بصري", "مهجور", "مهجورة", "خرابة", "خربان",
+               "متهالك", "متهالكة", "كتابات", "رسومات على", "مكسور", "مكسورة"],
 }
 
 SYSTEM_PROMPT = (
     "You classify environmental reports from Al Dhafra, Abu Dhabi (beaches, islands, "
     "mangroves, desert, campsites). Reply with JSON only: "
-    '{"category": one of ["waste","oil","wildlife","other"], '
+    '{"category": one of ["waste","oil","wildlife","visual","other"] ("visual" = visual pollution: eyesores, abandoned or broken structures, graffiti, overflowing or ugly bins), '
     '"severity": 1 (minor), 2 (needs action soon) or 3 (urgent, spreading or animals at risk), '
     '"summary_en": one short English sentence, "summary_ar": the same in Arabic}. '
     "Describe only what is in the report. Never identify people."
@@ -76,7 +80,7 @@ def keyword_classify(text: str) -> dict:
     lowered = (text or "").lower()
     category = "other"
     best = 0
-    for cat in ("oil", "wildlife", "waste"):
+    for cat in ("oil", "wildlife", "waste", "visual"):
         hits = sum(1 for word in KEYWORDS[cat] if word in lowered)
         if hits > best:
             category, best = cat, hits
