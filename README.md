@@ -5,6 +5,8 @@ Team Lafy: Abdulla Alqubaisi, Eissa Alqubaisi, Reem Alqubaisi
 
 **▶️ Demo video:** [docs/demo.mp4](docs/demo.mp4) — under 3 minutes: the problem, a real run of the working app on a phone (same code as deployed), proof from testers, and the plan.
 
+**📎 Submission files:** [Pitch deck (8 slides)](docs/pitch-deck.pdf) · [Demo video](docs/demo.mp4) · [Existing solutions](docs/existing-solutions.md) · [Evidence from testers](docs/evidence.md) · [AI tools used](docs/ai-tools.md)
+
 
 Anyone on a beach, island, mangrove or campsite in Al Dhafra can report waste, an oil
 sheen or harmed wildlife in seconds on WhatsApp, in Arabic or English, by photo, voice
