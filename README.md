@@ -3,7 +3,7 @@
 **Tatweer Hackathon Edition 2 · Track 1: Environment**
 Team Lafy: Abdulla Alqubaisi, Eissa Alqubaisi, Reem Alqubaisi
 
-**▶️ Demo video:** [docs/demo.mp4](docs/demo.mp4) — a real run of the working app on a phone (recorded with the same code that is deployed).
+**▶️ Demo video:** [docs/demo.mp4](docs/demo.mp4) — under 3 minutes: the problem, a real run of the working app on a phone (same code as deployed), proof from testers, and the plan.
 
 
 Anyone on a beach, island, mangrove or campsite in Al Dhafra can report waste, an oil
