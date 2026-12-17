@@ -271,6 +271,13 @@ async def telegram_update(request: Request):
 
 
 @app.on_event("startup")
+def restore_saved_copy() -> None:
+    """Runs first: on a fresh disk, bring back the database and photos from the saved copy."""
+    from . import backup
+    backup.restore("coast", Path(db.db_path()), media_dir())
+
+
+@app.on_event("startup")
 def load_samples() -> None:
     from . import restore, samples
     samples.load()
@@ -487,7 +494,20 @@ def media(name: str):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "ai": bool(os.getenv("OPENAI_API_KEY"))}
+    from . import backup
+    return {"ok": True, "ai": bool(os.getenv("OPENAI_API_KEY")), "backup": backup.status()}
+
+
+@app.on_event("startup")
+def keep_saved_copy() -> None:
+    from . import backup
+    backup.start("coast", Path(db.db_path()), media_dir())
+
+
+@app.on_event("shutdown")
+def save_before_stop() -> None:
+    from . import backup
+    backup.save("coast", Path(db.db_path()), media_dir())
 
 
 @app.on_event("startup")

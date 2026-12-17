@@ -124,7 +124,7 @@ def test_dashboard_and_health(client):
     home = client.get("/")
     assert home.status_code == 200 and 'href="/app"' in home.text and 'href="/map"' in home.text
     assert client.get("/hero-1344.webp").headers["content-type"] == "image/webp" and client.get("/hero-999.webp").status_code == 404
-    assert client.get("/health").json() == {"ok": True, "ai": False}
+    assert {k: v for k, v in client.get("/health").json().items() if k != "backup"} == {"ok": True, "ai": False}
 
 
 def test_twilio_signature_is_enforced(client, monkeypatch):
@@ -402,3 +402,25 @@ def test_testers_reports_come_back_after_a_wipe(tmp_path, monkeypatch):
     importlib.reload(main)
     with TestClient(main.app) as c:                    # restart: nothing is added twice
         assert len(c.get("/api/reports").json()) == 8
+
+
+def test_backup_survives_a_wiped_disk(tmp_path, monkeypatch):
+    """Needs a Postgres URL in BACKUP_TEST_URL; skipped otherwise."""
+    import os, sqlite3, pytest
+    from app import backup
+    url = os.getenv("BACKUP_TEST_URL")
+    if not url:
+        pytest.skip("no test database")
+    monkeypatch.setenv("BACKUP_DATABASE_URL", url)
+    db_file, media = tmp_path / "d" / "a.db", tmp_path / "d" / "m"
+    media.mkdir(parents=True)
+    con = sqlite3.connect(db_file); con.execute("create table t (x)"); con.execute("insert into t values ('kept')"); con.commit(); con.close()
+    (media / "1.jpg").write_bytes(b"photo-bytes")
+    name = "test-" + tmp_path.name
+    assert backup.save(name, db_file, media, force=True)
+    assert not backup.save(name, db_file, media)          # nothing changed, nothing sent
+    import shutil; shutil.rmtree(tmp_path / "d")          # the free server's disk is wiped
+    assert backup.restore(name, db_file, media)
+    assert sqlite3.connect(db_file).execute("select x from t").fetchone()[0] == "kept"
+    assert (media / "1.jpg").read_bytes() == b"photo-bytes"
+    assert not backup.restore(name, db_file, media)       # never overwrites a disk that has data
